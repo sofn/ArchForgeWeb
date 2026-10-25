@@ -14,7 +14,9 @@ allowBuilds:
 overrides:
   "sharp@<0.35.5": 0.35.5 # via next (image optimisation, optional dependency)
   "nanoid@>=3.0.0 <3.3.18": 3.3.19 # via postcss
-  "undici@>=8.0.0 <8.10.2": 8.11.2 # via jsdom (unit tests)
+  "undici@>=8.0.0 <8.12.2": 8.12.2 # via jsdom (unit tests)
+  "vite@>=8.2.0 <8.2.4": 8.2.4 # via vitest / @vitejs/plugin-react (dev server, tests)
+  "zod@<4.6.6": 4.6.7 # via eslint-plugin-react-hooks (lint)
   "brace-expansion@<1.1.20": 1.1.21 # eslint toolchain
   "brace-expansion@>=2.0.0 <2.1.6": 2.1.7
   "brace-expansion@>=4.0.0 <5.0.11": 5.0.12
