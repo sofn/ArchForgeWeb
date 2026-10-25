@@ -2995,6 +2995,7 @@ export interface components {
                 [key: string]: components["schemas"]["DictionaryData"][];
             };
             isCaptchaOn: boolean;
+            rsaPublicKey: string;
         };
         LoginLogResponse: {
             address: string;
