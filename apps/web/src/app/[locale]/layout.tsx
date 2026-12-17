@@ -92,7 +92,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       className={`${inter.variable} ${notoSansSC.variable}`}
     >
       <body className="bg-background text-foreground min-h-screen antialiased">
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <NextIntlClientProvider locale={locale} messages={messages}>
             <QueryProvider>
               <AuthProvider>
