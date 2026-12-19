@@ -27,6 +27,10 @@ const apiRemotePattern = getApiRemotePattern();
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   images: {
     remotePatterns: apiRemotePattern ? [apiRemotePattern] : [],
   },
@@ -41,7 +45,7 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
-      // Pages get their nonce-based CSP from middleware.ts. The middleware skips API routes, Next internals,
+      // Pages get their nonce-based CSP from src/proxy.ts. The proxy skips API routes, Next internals,
       // static files and the robots / sitemap / RSS routes: none of them renders HTML, so the documents among them
       // get the strictest policy (an XML feed is a document a browser can render). Never list a page route here —
       // its nonce policy and this one would intersect and block its scripts.

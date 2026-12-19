@@ -8,7 +8,7 @@
 
 ```
 apps/web/
-├── middleware.ts            # locale prefix + auth guard (unauthenticated → /{locale}/login)
+├── src/proxy.ts             # locale prefix + nonce CSP + auth guard (unauthenticated → /{locale}/login)
 ├── src/app/
 │   ├── [locale]/            # ALL user-facing routes (locale-prefixed /en, /zh)
 │   │   ├── (marketing)/     # public pages — server components, ISR (revalidate)

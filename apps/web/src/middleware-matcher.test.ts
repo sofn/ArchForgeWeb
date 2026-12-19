@@ -5,7 +5,7 @@ vi.mock("next-intl/middleware", () => ({ default: () => () => new Response() }))
 vi.mock("next/server", () => ({ NextResponse: Response }));
 vi.mock("@/i18n/routing", () => ({ routing: {} }));
 
-import { config } from "../middleware";
+import { config } from "./proxy";
 
 // Next compiles the matcher as a path regex; anchored, the same source tells which requests the middleware sees.
 const runsMiddleware = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);

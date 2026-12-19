@@ -1,8 +1,8 @@
 import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
-import { routing } from "./src/i18n/routing";
-import { DEFAULT_LOCALE, isPublicPath, localeFromPath } from "./src/lib/routes";
-import { AI_TRAINING_BOT_PATTERN } from "./src/lib/bots";
+import { routing } from "./i18n/routing";
+import { DEFAULT_LOCALE, isPublicPath, localeFromPath } from "./lib/routes";
+import { AI_TRAINING_BOT_PATTERN } from "./lib/bots";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -37,7 +37,7 @@ function buildCsp(nonce: string): string {
   ].join("; ");
 }
 
-export default function middleware(request: NextRequest) {
+export default function proxy(request: NextRequest) {
   // 1. Hard-block AI training crawlers at the edge (robots.txt is advisory;
   //    this is the fence). AI search bots stay allowed — they link back.
   const userAgent = request.headers.get("user-agent") ?? "";
@@ -54,7 +54,7 @@ export default function middleware(request: NextRequest) {
   request.headers.set("content-security-policy", csp);
 
   // 3. Locale negotiation + auth existence guard (token validity is checked
-  //    by the (user) layout against the backend — middleware stays cheap).
+  //    by the (user) layout against the backend — proxy stays cheap).
   const intlResponse = intlMiddleware(request);
   const pathname = request.nextUrl.pathname;
   intlResponse.headers.set("content-security-policy", csp);
