@@ -3384,6 +3384,7 @@ export interface components {
             violations: number;
         };
         PreviewColumn: {
+            arrayElementType: string;
             audit: boolean;
             columnCode: string;
             comment: string;
@@ -3391,6 +3392,7 @@ export interface components {
             indexed: boolean;
             /** Format: int32 */
             length: number;
+            nullable: boolean;
             /** Format: int32 */
             precision: number;
             required: boolean;
