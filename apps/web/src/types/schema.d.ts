@@ -6964,10 +6964,10 @@ export interface operations {
     getArticles: {
         parameters: {
             query?: {
-                categoryId?: number;
+                categoryId?: number | null;
                 currentPage?: number;
                 pageSize?: number;
-                keyword?: string;
+                keyword?: string | null;
             };
             header?: never;
             path?: never;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { API_BASE } from "@/lib/http/shared";
 import { setAuthCookies } from "@/lib/http/auth-cookies";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/http/rate-limit";
+import { isSameOriginMutation } from "@/lib/http/origin-check";
 
 /**
  * Login endpoint of the BFF (backend-for-frontend) auth flow.
@@ -17,6 +18,9 @@ const RATE_LIMIT = 10; // attempts
 const RATE_WINDOW_MS = 60_000;
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ code: 403, message: "Forbidden" }, { status: 403 });
+  }
   if (!rateLimit(`login:${clientIp(request)}`, RATE_LIMIT, RATE_WINDOW_MS)) {
     return tooManyRequests(60);
   }

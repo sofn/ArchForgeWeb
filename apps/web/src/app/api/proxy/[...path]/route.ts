@@ -10,6 +10,7 @@ import {
   type TokenBundle,
 } from "@/lib/http/auth-cookies";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/http/rate-limit";
+import { isSameOriginMutation } from "@/lib/http/origin-check";
 
 /**
  * Same-origin API proxy (BFF). Browser code talks to `/api/proxy/web/...`
@@ -74,6 +75,9 @@ async function refreshOnce(refreshToken: string, fallbackTokenName: string): Pro
 }
 
 async function forward(request: NextRequest, method: string): Promise<Response> {
+  if (method !== "GET" && method !== "HEAD" && !isSameOriginMutation(request)) {
+    return NextResponse.json({ code: 403, message: "Forbidden" }, { status: 403 });
+  }
   const normalized = normalizeProxyPath(request.nextUrl.pathname);
   if (!normalized.ok) {
     return NextResponse.json(

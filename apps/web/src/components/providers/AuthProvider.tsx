@@ -10,6 +10,7 @@ import {
   setAuthExpiredHandler,
 } from "@/lib/api";
 import { hasSessionCookie } from "@/lib/http/client";
+import { ApiError } from "@/lib/http/errors";
 import { useProfile } from "@/lib/query/hooks";
 import { queryKeys } from "@/lib/query/keys";
 import { isPublicPath } from "@/lib/routes";
@@ -56,8 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const publicPage = isPublicPath(pathname);
 
   // Profile 401 after the proxy's refresh attempt failed → dead session.
-  // Derived (no setState-in-effect); the effect below only clears cookies.
-  const sessionInvalid = authenticated && profileQuery.isError;
+  // Transient 5xx / 429 / network errors must NOT destroy a valid session.
+  const sessionInvalid =
+    authenticated && profileQuery.error instanceof ApiError && profileQuery.error.status === 401;
   const isAuthenticated = sessionInvalid ? false : authenticated;
 
   const user = profileQuery.data

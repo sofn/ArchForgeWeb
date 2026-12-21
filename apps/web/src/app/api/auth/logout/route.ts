@@ -1,21 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "@/lib/http/shared";
 import { AUTH_COOKIE_REFRESH, AUTH_COOKIE_TOKEN, AUTH_COOKIE_TOKEN_NAME, clearAuthCookies } from "@/lib/http/auth-cookies";
+import { isSameOriginMutation, safeRedirectTarget } from "@/lib/http/origin-check";
 
 /**
  * Logout of the BFF auth flow.
  *
- * POST  /api/auth/logout                 — called by the SPA; best-effort
- *        backend invalidation + cookie drop.
- * GET   /api/auth/logout?redirect=/path  — used by server components to
- *        bounce dead sessions: clears cookies, then redirects. The redirect
- *        target must be a site-relative path (open-redirect guard).
+ * POST  /api/auth/logout                 — called by the SPA (same-origin checked);
+ *        revokes the backend session + drops HttpOnly cookies.
+ * GET   /api/auth/logout?redirect=/path  — used by server components to bounce dead
+ *        sessions: clears local cookies only (never revokes backend sessions on GET,
+ *        eliminating cross-site Logout CSRF) and redirects to a validated same-origin path.
  */
-
-function safeRedirectTarget(raw: string | null): string | null {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return null;
-  return raw;
-}
 
 async function invalidateBackendSession(request: NextRequest): Promise<void> {
   const token = request.cookies.get(AUTH_COOKIE_TOKEN)?.value;
@@ -30,6 +26,7 @@ async function invalidateBackendSession(request: NextRequest): Promise<void> {
         ...(token ? { [tokenName]: buildAuthHeader(token, tokenName) } : {}),
       },
       body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      redirect: "manual",
     });
   } catch {
     // Backend unreachable / session already dead — cookies still get dropped.
@@ -37,6 +34,9 @@ async function invalidateBackendSession(request: NextRequest): Promise<void> {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ code: 403, message: "Forbidden" }, { status: 403 });
+  }
   await invalidateBackendSession(request);
   const response = NextResponse.json({ code: 0, message: "ok", data: true });
   clearAuthCookies(response);
@@ -44,8 +44,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  await invalidateBackendSession(request);
-  const target = safeRedirectTarget(request.nextUrl.searchParams.get("redirect"));
+  const target = safeRedirectTarget(request.nextUrl.searchParams.get("redirect"), request.nextUrl.origin);
   const response = target
     ? NextResponse.redirect(new URL(target, request.nextUrl.origin))
     : NextResponse.json({ code: 0, message: "ok", data: true });

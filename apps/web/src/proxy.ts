@@ -51,6 +51,7 @@ export default function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
   request.headers.set("x-nonce", nonce);
+  request.headers.set("x-pathname", request.nextUrl.pathname + request.nextUrl.search);
   request.headers.set("content-security-policy", csp);
 
   // 3. Locale negotiation + auth existence guard (token validity is checked

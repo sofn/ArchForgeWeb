@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect as localeRedirect } from "@/i18n/navigation";
 // eslint-disable-next-line no-restricted-imports -- /api routes live outside the locale tree
 import { redirect } from "next/navigation";
@@ -40,9 +41,16 @@ export default async function UserLayout({ children, params }: Props) {
     await api.GET("/web/user/profile");
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
-      // Dead session: clear the HttpOnly cookies server-side, then re-enter
-      // through the login page.
-      redirect(`/api/auth/logout?redirect=/${locale}/login`);
+      const loginPath = `/${locale}/login`;
+      if (auth.refreshToken) {
+        const reqHeaders = await headers();
+        const currentPath = reqHeaders.get("x-pathname") || `/${locale}/profile`;
+        redirect(
+          `/api/auth/refresh?redirect=${encodeURIComponent(currentPath)}&login=${encodeURIComponent(loginPath)}`
+        );
+      }
+      // No refresh token available: clear stale HttpOnly cookies server-side and go to login.
+      redirect(`/api/auth/logout?redirect=${encodeURIComponent(loginPath)}`);
     }
   }
 
