@@ -5,7 +5,13 @@ const PROXY_BLOCKLIST = new Set([
   "web/logout",
 ]);
 
-const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
 
 export type NormalizedProxyPathResult =
   | { ok: true; encodedPath: string; normalizedPath: string }
@@ -22,7 +28,7 @@ export function normalizeProxyPath(requestPathname: string): NormalizedProxyPath
     return { ok: false, status: 404 };
   }
   const rawSuffix = requestPathname.slice("/api/proxy/".length);
-  if (!rawSuffix || rawSuffix.includes("\\") || CONTROL_CHAR_RE.test(rawSuffix)) {
+  if (!rawSuffix || rawSuffix.includes("\\") || hasControlChar(rawSuffix)) {
     return { ok: false, status: 400 };
   }
   const rawSegments = rawSuffix.split("/");
@@ -45,7 +51,7 @@ export function normalizeProxyPath(requestPathname: string): NormalizedProxyPath
       decoded.includes("\\") ||
       decoded.includes("?") ||
       decoded.includes("#") ||
-      CONTROL_CHAR_RE.test(decoded)
+      hasControlChar(decoded)
     ) {
       return { ok: false, status: 400 };
     }

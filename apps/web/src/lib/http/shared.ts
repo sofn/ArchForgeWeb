@@ -1,6 +1,22 @@
-import { ApiError } from "./errors";
+import { ApiError } from "./errors.js";
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8081";
+function readApiBase(): string {
+  // Works in Vite client (import.meta.env) and Node server (process.env)
+  const metaEnv =
+    typeof import.meta !== "undefined"
+      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  const procEnv = typeof process !== "undefined" ? process.env : undefined;
+  return (
+    procEnv?.API_BASE_URL ||
+    procEnv?.VITE_API_BASE_URL ||
+    procEnv?.NEXT_PUBLIC_API_BASE_URL ||
+    metaEnv?.VITE_API_BASE_URL ||
+    "http://localhost:8081"
+  );
+}
+
+export const API_BASE = readApiBase();
 
 export const DEFAULT_TIMEOUT = 10000;
 
@@ -30,14 +46,18 @@ export function buildAuthHeader(token: string, tokenName: string): string {
 export async function parseErrorResponse(res: Response): Promise<ApiError> {
   try {
     const err = (await res.json()) as { message?: string; detail?: string; code?: number };
-    return new ApiError(err.message || err.detail || `Request failed: ${res.status}`, res.status, err.code);
+    return new ApiError(
+      err.message || err.detail || `Request failed: ${res.status}`,
+      res.status,
+      err.code
+    );
   } catch {
     return new ApiError(`Request failed: ${res.status}`, res.status);
   }
 }
 
 /** fetch with a default timeout, preserving any caller-provided AbortSignal. */
-export function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+export function fetchWithTimeout(input: string | URL | Request, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT);
 

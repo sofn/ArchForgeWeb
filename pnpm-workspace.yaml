@@ -5,37 +5,30 @@ packages:
 allowBuilds:
   '@parcel/watcher': true
   '@swc/core': true
-  core-js-pure: true
   esbuild: true
-  sharp: false
 
 # Security overrides for transitive dependencies flagged by `pnpm audit` (high/critical). Each pins a patched
 # release that is at least a week old; drop an entry once the parent package ships the fix itself.
 overrides:
-  "sharp@<0.35.5": 0.35.5 # via next (image optimisation, optional dependency)
-  "nanoid@>=3.0.0 <3.3.18": 3.3.19 # via postcss
-  "undici@>=8.0.0 <8.12.2": 8.12.2 # via jsdom (unit tests)
-  "vite@>=8.2.0 <8.2.6": 8.2.6 # via vitest / @vitejs/plugin-react (dev server, tests)
-  "cross-spawn@>=7.0.0 <7.1.2": 7.1.2 # via commitlint / eslint toolchain
-  "ws@>=7.0.0 <7.5.15": 7.5.15 # via @next/bundle-analyzer -> webpack-bundle-analyzer
-  "zod@<4.6.6": 4.6.7 # via eslint-plugin-react-hooks (lint)
-  "brace-expansion@<1.1.20": 1.1.21 # eslint toolchain
+  "nanoid@>=3.0.0 <3.3.18": 3.3.19
+  "undici@>=8.0.0 <8.12.2": 8.12.2
+  "vite@>=8.2.0 <8.2.6": 8.2.6
+  "cross-spawn@>=7.0.0 <7.1.2": 7.1.2
+  "ws@>=7.0.0 <7.5.15": 7.5.15
+  "zod@<4.6.6": 4.6.7
+  "brace-expansion@<1.1.20": 1.1.21
   "brace-expansion@>=2.0.0 <2.1.6": 2.1.7
   "brace-expansion@>=4.0.0 <5.0.11": 5.0.12
-  "dot-prop@>=5.0.0 <5.1.1": 5.3.0 # via commitlint
-  "fast-uri@>=3.0.0 <3.1.9": 3.1.9 # via commitlint / @hookform/resolvers (ajv)
-  "js-yaml@>=4.0.0 <4.3.2": 4.3.2 # via commitlint (cosmiconfig)
-  "semver@>=6.0.0 <6.3.2": 6.3.2 # via styled-jsx / @babel/core / eslint toolchain
-  "semver@>=7.0.0 <7.8.6": 7.8.6 # via commitlint / @typescript-eslint / sharp
-  # 1.2.2 was 6 days old when pinned (below the one-week rule) — accepted explicitly: sole long-time maintainer,
-  # build-time only (postcss / tailwind source maps).
+  "dot-prop@>=5.0.0 <5.1.1": 5.3.0
+  "fast-uri@>=3.0.0 <3.1.9": 3.1.9
+  "js-yaml@>=4.0.0 <4.3.2": 4.3.2
+  "semver@>=6.0.0 <6.3.2": 6.3.2
+  "semver@>=7.0.0 <7.8.6": 7.8.6
   "source-map-js@<1.2.2": 1.2.2
 
 # Audit exceptions. Each entry needs a reason and a review date; never add one to silence a fixable finding.
 auditConfig:
   ignoreGhsas:
-    # braces <= 3.0.3: stack-exhaustion DoS on deeply nested patterns. No patched release exists yet (3.0.3 is
-    # still the latest as of 2026-12-19). Reached only through the ESLint toolchain
-    # (eslint-config-next -> fast-glob -> micromatch), never shipped. Review by 2027-03-19, or as soon as
-    # braces > 3.0.3 is published: then pin it under overrides and delete this entry.
+    # braces <= 3.0.3: stack-exhaustion DoS on deeply nested patterns. No patched release exists yet.
+    # Reached only through dev tooling, never shipped. Review by 2027-03-19.
     - GHSA-vfj7-8cjw-p6xm

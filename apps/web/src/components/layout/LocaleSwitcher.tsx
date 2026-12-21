@@ -1,32 +1,36 @@
-"use client";
+import { Globe } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { stripLocale, type AppLocale } from "@/lib/routes";
+import { usePreferencesStore } from "@/stores/preferencesStore";
 
-import { useLocale, useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
+export function LocaleSwitcher() {
+  const { locale, t } = useI18n("locale");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const setLocale = usePreferencesStore((s) => s.setLocale);
 
-interface LocaleSwitcherProps {
-  className?: string;
-}
+  const nextLocale: AppLocale = locale === "en" ? "zh" : "en";
+  const label = nextLocale === "zh" ? "中文" : "English";
 
-export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
-  const locale = useLocale();
-  const router = useRouter();
-  const pathname = usePathname();
-  const t = useTranslations("locale");
-
-  const switchLocale = () => {
-    const next = locale === "en" ? "zh" : "en";
-    router.replace(pathname, { locale: next });
+  const handleSwitch = () => {
+    const bare = stripLocale(location.pathname);
+    const target = bare === "/" ? `/${nextLocale}` : `/${nextLocale}${bare}`;
+    setLocale(nextLocale);
+    void navigate(`${target}${location.search}${location.hash}`);
   };
 
   return (
-    <button
-      type="button"
-      onClick={switchLocale}
-      className={cn("text-sm font-medium transition-colors", className)}
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={handleSwitch}
       aria-label={t("switch")}
+      className="h-9 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
     >
-      {locale === "en" ? "中文" : "English"}
-    </button>
+      <Globe className="h-3.5 w-3.5" />
+      <span>{label}</span>
+    </Button>
   );
 }

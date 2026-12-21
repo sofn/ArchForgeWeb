@@ -1,31 +1,178 @@
-"use client";
-
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { createArticle, getProfile, uploadImage, type WebArticleCreateRequest } from "@/lib/api";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  changePassword,
+  createArticle,
+  forgotPassword,
+  getArticle,
+  getArticles,
+  getCategories,
+  getMetrics,
+  getMyArticles,
+  getNotices,
+  getOperationLogs,
+  getProfile,
+  login,
+  logout,
+  register,
+  resetPassword,
+  sendVerificationCode,
+  uploadImage,
+  type WebArticleCreateRequest,
+  type WebChangePasswordRequest,
+  type WebRegisterRequest,
+  type WebResetPasswordRequest,
+  type WebSendVerificationCodeRequest,
+} from "@/lib/api";
 import { queryKeys } from "./keys";
-
-// Data-fetching hooks for CLIENT pages (forms, interactive islands).
-// List pages (home / my-articles / notifications) now render on the server —
-// see lib/api/server.ts — so their react-query hooks were removed.
 
 export function useProfile(enabled = true) {
   return useQuery({
     queryKey: queryKeys.profile,
     queryFn: getProfile,
     enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useMetrics(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.metrics,
+    queryFn: getMetrics,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useNotices(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.notices,
+    queryFn: getNotices,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useOperationLogs(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.operationLogs,
+    queryFn: getOperationLogs,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: getCategories,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useArticles(params: {
+  categoryId?: number;
+  currentPage: number;
+  pageSize: number;
+  keyword?: string;
+}) {
+  return useQuery({
+    queryKey: queryKeys.articles(params),
+    queryFn: () =>
+      getArticles(params.categoryId, params.currentPage, params.pageSize, params.keyword),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useArticle(slug: string) {
+  return useQuery({
+    queryKey: queryKeys.article(slug),
+    queryFn: () => getArticle(slug),
+    enabled: Boolean(slug),
+    staleTime: 60_000,
+  });
+}
+
+export function useMyArticles(currentPage: number, pageSize = 20, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.myArticles({ currentPage, pageSize }),
+    queryFn: () => getMyArticles(currentPage, pageSize),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
   });
 }
 
 export function useCreateArticle() {
-  // my-articles is now server-rendered (dynamic via request cookies), so fresh
-  // data comes from the next RSC navigation — no query to invalidate.
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: WebArticleCreateRequest) => createArticle(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["articles"] });
+    },
   });
 }
 
 export function useUploadImage() {
   return useMutation({
     mutationFn: (file: File) => uploadImage(file),
+  });
+}
+
+export function useLoginMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, password }: { username: string; password: string }) =>
+      login(username, password),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.operationLogs });
+    },
+  });
+}
+
+export function useRegisterMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: WebRegisterRequest) => register(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    },
+  });
+}
+
+export function useLogoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: logout,
+    onSettled: () => {
+      queryClient.removeQueries({ queryKey: queryKeys.profile });
+      queryClient.removeQueries({ queryKey: ["articles", "mine"] });
+      queryClient.removeQueries({ queryKey: queryKeys.operationLogs });
+    },
+  });
+}
+
+export function useChangePasswordMutation() {
+  return useMutation({
+    mutationFn: (data: WebChangePasswordRequest) => changePassword(data),
+  });
+}
+
+export function useSendVerificationCodeMutation() {
+  return useMutation({
+    mutationFn: (data: WebSendVerificationCodeRequest) => sendVerificationCode(data),
+  });
+}
+
+export function useForgotPasswordMutation() {
+  return useMutation({
+    mutationFn: (email: string) => forgotPassword(email),
+  });
+}
+
+export function useResetPasswordMutation() {
+  return useMutation({
+    mutationFn: (data: WebResetPasswordRequest) => resetPassword(data),
   });
 }

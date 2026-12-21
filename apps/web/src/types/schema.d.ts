@@ -3208,6 +3208,7 @@ export interface components {
             /** Format: int32 */
             files: number;
             frontendDir: string;
+            skippedFiles: string[];
         };
         MetaTableImportRequest: {
             description?: string;

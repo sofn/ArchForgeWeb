@@ -13,20 +13,15 @@ RUN corepack enable
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY . .
-RUN mkdir -p apps/web/public
-ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
 FROM base AS runner
-WORKDIR /app
+WORKDIR /app/apps/web
 ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-# Non-root runtime: node user ships with node:22-alpine (uid 1000). Container
-# escape / RCE lands on an unprivileged account; standalone assets are chowned
-# so the runtime never needs write access as root.
-COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
-COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
-COPY --from=builder --chown=node:node /app/apps/web/public ./apps/web/public
+# Non-root runtime: node user ships with node:22-alpine (uid 1000).
+COPY --from=builder --chown=node:node /app/apps/web/package.json ./package.json
+COPY --from=builder --chown=node:node /app/apps/web/dist ./dist
+COPY --from=builder --chown=node:node /app/apps/web/dist-server ./dist-server
 USER node
 EXPOSE 3000
-CMD ["node", "apps/web/server.js"]
+CMD ["node", "dist-server/server/index.js"]

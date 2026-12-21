@@ -1,51 +1,65 @@
-import next from "eslint-config-next";
+import js from "@eslint/js";
+import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
+import tseslint from "typescript-eslint";
 
 /** @type {import('eslint').Linter.Config[]} */
 const eslintConfig = [
-  // Generated SDK files (schema.d.ts, enums.generated.ts) are build artifacts
-  // kept in-tree for typechecking — they are never lint targets.
-  { ignores: ["src/types/**"] },
-  ...next,
   {
+    ignores: [
+      "dist/**",
+      "dist-server/**",
+      "playwright-report/**",
+      "test-results/**",
+      "src/types/**",
+      "e2e/**",
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
     plugins: {
       "react-hooks": reactHooks,
+      "react-refresh": reactRefresh,
     },
     rules: {
-      // Previously disabled repo-wide to silence AuthProvider violations.
-      // Those are fixed with derived state (no setState in effects) — the
-      // rule stays enforced so regressions fail CI.
+      ...reactHooks.configs.recommended.rules,
       "react-hooks/set-state-in-effect": "error",
-      // console.log debug leftovers must not land; warn/error remain allowed
-      // for genuine runtime diagnostics.
+      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "no-console": ["error", { allow: ["warn", "error"] }],
-      // Locale-aware navigation: next/link and next/navigation's router
-      // helpers drop the /en|/zh prefix and break i18n routing.
-      "no-restricted-imports": [
+      "@typescript-eslint/no-unused-vars": [
         "error",
-        {
-          paths: [
-            {
-              name: "next/link",
-              message: "Import Link from `@/i18n/navigation` so every route keeps its locale prefix.",
-            },
-            {
-              name: "next/navigation",
-              importNames: ["Link", "useRouter", "usePathname", "redirect"],
-              message:
-                "Import from `@/i18n/navigation` so navigation stays locale-aware.",
-            },
-          ],
-        },
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
     },
   },
   {
-    // Root-level pages render outside the [locale] segment (no locale to
-    // preserve), so locale-aware navigation does not apply to them.
-    files: ["src/app/not-found.tsx", "src/app/global-error.tsx"],
+    files: ["scripts/**/*.mjs", "*.mjs", "*.ts"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  {
+    files: [
+      "src/components/ui/**/*.{ts,tsx}",
+      "src/**/*.test.ts",
+      "src/server/**/*.ts",
+      "src/router.tsx",
+    ],
     rules: {
-      "no-restricted-imports": "off",
+      "react-refresh/only-export-components": "off",
     },
   },
 ];

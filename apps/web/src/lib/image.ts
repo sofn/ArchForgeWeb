@@ -1,5 +1,18 @@
 import { API_BASE } from "@/lib/http/client";
 
+function readAllowedDomainsEnv(): string | undefined {
+  const metaEnv =
+    typeof import.meta !== "undefined"
+      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  const procEnv = typeof process !== "undefined" ? process.env : undefined;
+  return (
+    procEnv?.VITE_ALLOWED_IMAGE_DOMAINS ||
+    procEnv?.NEXT_PUBLIC_ALLOWED_IMAGE_DOMAINS ||
+    metaEnv?.VITE_ALLOWED_IMAGE_DOMAINS
+  );
+}
+
 function getAllowedImageOrigins(): Set<string> {
   const origins = new Set<string>();
 
@@ -10,7 +23,8 @@ function getAllowedImageOrigins(): Set<string> {
     // ignore invalid API_BASE
   }
 
-  const extra = process.env.NEXT_PUBLIC_ALLOWED_IMAGE_DOMAINS?.split(",")
+  const extra = readAllowedDomainsEnv()
+    ?.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 

@@ -6,6 +6,7 @@ node_modules
 .next/
 out/
 dist/
+dist-server/
 .turbo/
 *.tsbuildinfo
 storybook-static/

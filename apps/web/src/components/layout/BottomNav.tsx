@@ -1,51 +1,47 @@
-"use client";
-
-import { useTranslations } from "next-intl";
-import { Home, FileText, User, PenLine, LogIn } from "lucide-react";
-import { useAuth } from "@/components/providers/AuthProvider";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Bell, BookOpen, Home, PenSquare, User } from "lucide-react";
+import { NavLink } from "react-router";
+import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/authStore";
 
 export function BottomNav() {
-  const pathname = usePathname();
-  const { user } = useAuth();
-  const t = useTranslations("nav");
+  const { t, localePath } = useI18n("nav");
+  const authenticated = useAuthStore((s) => s.authenticated);
 
-  const publicTabs = [
-    { href: "/", label: t("home"), icon: Home },
-    { href: "/articles", label: t("articles"), icon: FileText },
+  const items = [
+    { to: localePath("/"), label: t("home"), icon: Home, end: true },
+    { to: localePath("/articles"), label: t("articles"), icon: BookOpen, end: false },
+    ...(authenticated
+      ? [
+          { to: localePath("/write"), label: t("write"), icon: PenSquare, end: true },
+          { to: localePath("/notifications"), label: t("notifications"), icon: Bell, end: true },
+          { to: localePath("/profile"), label: t("profile"), icon: User, end: true },
+        ]
+      : [{ to: localePath("/login"), label: t("login"), icon: User, end: true }]),
   ];
-
-  const privateTabs = [
-    { href: "/write", label: t("write"), icon: PenLine },
-    { href: "/profile", label: t("profile"), icon: User },
-  ];
-
-  const tabs = user
-    ? [...publicTabs, ...privateTabs]
-    : [...publicTabs, { href: "/login", label: t("login"), icon: LogIn }];
-
-  if (pathname === "/login" || pathname === "/register" || pathname === "/forgot-password") return null;
 
   return (
-    <nav className="fixed right-0 bottom-0 left-0 z-40 border-t border-white/10 bg-slate-900/95 pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className="flex items-center justify-around px-2 pt-1 pb-2">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = pathname === tab.href || (tab.href !== "/" && pathname.startsWith(`${tab.href}/`));
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-xs transition-colors ${
-                active ? "text-white" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{tab.label}</span>
-            </Link>
-          );
-        })}
+    <nav
+      aria-label="Mobile Navigation"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/90 backdrop-blur-xl md:hidden"
+    >
+      <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2">
+        {items.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-lg px-3 py-1 text-[11px] font-medium transition-colors",
+                isActive ? "text-primary" : "text-muted-foreground"
+              )
+            }
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
       </div>
     </nav>
   );

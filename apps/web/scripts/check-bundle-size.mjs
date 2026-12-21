@@ -1,23 +1,15 @@
 #!/usr/bin/env node
-// Zero-dependency bundle budget check (replaces size-limit, whose glob+gzip
-// analysis of .next/ crashed the CI sandbox repeatedly).
-//
-// Runs AFTER `next build`:
+// Zero-dependency bundle budget check.
+// Runs AFTER `vite build`:
 //   node scripts/check-bundle-size.mjs
-// Fails (exit 1) when the gzipped client JS or CSS exceeds the budget,
-// printing per-file top offenders for quick triage. CI runs it in the build
-// job, so a regression blocks the merge.
+// Fails (exit 1) when the gzipped client JS or CSS exceeds the budget.
 
-/* eslint-disable no-console -- CLI reporting tool, console is the interface */
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 
-const ROOT = path.join(process.cwd(), ".next", "static");
+const ROOT = path.join(process.cwd(), "dist", "assets");
 
-// Budgets (gzip), set at baseline+margin (JS 435.5kB / CSS 107.5kB measured with
-// next/font + highlight.js theming): the first goal is regression-blocking,
-// not immediate dieting — tighten after shipping targeted optimizations.
 const JS_BUDGET_KB = 450;
 const CSS_BUDGET_KB = 120;
 
@@ -58,7 +50,7 @@ for (const type of ["js", "css"]) {
   const top = rows
     .filter((r) => r.type === type)
     .sort((a, b) => b.gz - a.gz)
-    .slice(0, 5);
+    .slice(0, 6);
   if (top.length) {
     console.log(`\ntop ${type} files:`);
     for (const r of top) console.log(`  ${kb(r.gz).padStart(9)}  ${r.file}`);
