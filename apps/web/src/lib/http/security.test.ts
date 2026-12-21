@@ -45,6 +45,16 @@ describe("safeRedirectTarget & isSameOriginMutation (M12, M13)", () => {
       headers: { origin: "https://web.example.com", "sec-fetch-site": "same-origin" },
     });
     expect(isSameOriginMutation(validSameOrigin)).toBe(true);
+
+    const proxiedSameOrigin = new NextRequest("http://localhost:3000/api/auth/login", {
+      method: "POST",
+      headers: {
+        host: "127.0.0.1:3000",
+        origin: "http://127.0.0.1:3000",
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    expect(isSameOriginMutation(proxiedSameOrigin)).toBe(true);
   });
 
   it("GET /api/auth/logout clears local cookies without revoking backend session (M13)", async () => {
