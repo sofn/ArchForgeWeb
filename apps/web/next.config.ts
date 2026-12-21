@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
     remotePatterns: apiRemotePattern ? [apiRemotePattern] : [],
   },
   async headers() {
+    const isProd = process.env.NODE_ENV === "production";
     return [
       {
         source: "/(.*)",
@@ -43,6 +44,9 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...(isProd
+            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+            : []),
         ],
       },
       // Pages get their nonce-based CSP from src/proxy.ts. The proxy skips API routes, Next internals,

@@ -9,6 +9,11 @@ import {
 } from "@/lib/http/rate-limit";
 import { GET as logoutGet, POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as refreshGet } from "@/app/api/auth/refresh/route";
+import { POST as revalidatePost } from "@/app/api/revalidate/route";
+
+vi.mock("next/cache", () => ({
+  revalidateTag: vi.fn(),
+}));
 
 describe("safeRedirectTarget & isSameOriginMutation (M12, M13)", () => {
   const origin = "https://web.example.com";
@@ -138,5 +143,47 @@ describe("GET /api/auth/refresh SSR trampoline (M15)", () => {
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("https://web.example.com/zh/login");
     expect(res.headers.get("set-cookie")).toContain("token=;");
+  });
+});
+
+describe("POST /api/revalidate header auth & constant-time compare (L6)", () => {
+  const prevSecret = process.env.REVALIDATE_SECRET;
+
+  beforeEach(() => {
+    process.env.REVALIDATE_SECRET = "super-secret-token";
+  });
+
+  afterEach(() => {
+    if (prevSecret === undefined) delete process.env.REVALIDATE_SECRET;
+    else process.env.REVALIDATE_SECRET = prevSecret;
+  });
+
+  it("rejects query-string secrets and accepts Authorization Bearer / X-Revalidate-Secret", async () => {
+    const queryReq = new NextRequest("https://web.example.com/api/revalidate?secret=super-secret-token", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tags: ["articles"] }),
+    });
+    expect((await revalidatePost(queryReq)).status).toBe(401);
+
+    const bearerReq = new NextRequest("https://web.example.com/api/revalidate", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer super-secret-token",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ tags: ["articles"] }),
+    });
+    expect((await revalidatePost(bearerReq)).status).toBe(200);
+
+    const headerReq = new NextRequest("https://web.example.com/api/revalidate", {
+      method: "POST",
+      headers: {
+        "x-revalidate-secret": "super-secret-token",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ tags: ["categories"] }),
+    });
+    expect((await revalidatePost(headerReq)).status).toBe(200);
   });
 });

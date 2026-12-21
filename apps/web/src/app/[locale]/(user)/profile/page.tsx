@@ -20,10 +20,27 @@ export default function ProfilePage() {
   const displayName = user?.nickname || user?.username || t("title");
   const initial = displayName.charAt(0).toUpperCase();
 
+  const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
+  const ALLOWED_AVATAR_TYPES = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+  ]);
+
   const handleUpload = async (file: File) => {
-    const res = await uploadImage(file);
-    setPreview(res.url);
-    setNote(t("avatarDemo"));
+    if (file.size > MAX_AVATAR_BYTES || !ALLOWED_AVATAR_TYPES.has(file.type)) {
+      setNote(t("uploadAvatar"));
+      return;
+    }
+    try {
+      const res = await uploadImage(file);
+      setPreview(res.url);
+      setNote(t("avatarDemo"));
+    } catch (err: unknown) {
+      setNote(err instanceof Error ? err.message : t("uploadAvatar"));
+    }
   };
 
   return (
@@ -46,7 +63,7 @@ export default function ProfilePage() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];

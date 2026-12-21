@@ -46,7 +46,6 @@ export default function WritePage() {
     "image/webp",
     "image/gif",
     "image/bmp",
-    "image/svg+xml",
   ]);
 
   const validateImageFile = (file: File): boolean => {
