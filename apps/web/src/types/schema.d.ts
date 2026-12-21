@@ -2360,8 +2360,6 @@ export interface components {
             /** Format: int64 */
             coverImageFileId?: number;
             slug: string;
-            /** Format: int32 */
-            status: number;
             summary?: string;
             title: string;
         };
@@ -2408,8 +2406,6 @@ export interface components {
             /** Format: int64 */
             id: number;
             slug: string;
-            /** Format: int32 */
-            status: number;
             summary?: string;
             title: string;
         };

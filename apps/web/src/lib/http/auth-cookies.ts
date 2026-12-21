@@ -1,4 +1,5 @@
 import type { NextResponse } from "next/server";
+import { resolveSafeTokenHeaderName } from "./shared";
 
 /**
  * Server-side auth cookie management (HttpOnly BFF pattern).
@@ -31,7 +32,7 @@ const COOKIE_BASE = {
 
 /** Marks the response with the full (HttpOnly) credential cookie set. */
 export function setAuthCookies(response: NextResponse, bundle: TokenBundle): void {
-  const tokenName = bundle.tokenName || "Authorization";
+  const tokenName = resolveSafeTokenHeaderName(bundle.tokenName);
   response.cookies.set(AUTH_COOKIE_TOKEN, bundle.accessToken, {
     ...COOKIE_BASE,
     httpOnly: true,

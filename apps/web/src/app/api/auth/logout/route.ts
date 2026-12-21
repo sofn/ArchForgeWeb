@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { API_BASE, buildAuthHeader } from "@/lib/http/shared";
+import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "@/lib/http/shared";
 import { AUTH_COOKIE_REFRESH, AUTH_COOKIE_TOKEN, AUTH_COOKIE_TOKEN_NAME, clearAuthCookies } from "@/lib/http/auth-cookies";
 
 /**
@@ -19,7 +19,7 @@ function safeRedirectTarget(raw: string | null): string | null {
 
 async function invalidateBackendSession(request: NextRequest): Promise<void> {
   const token = request.cookies.get(AUTH_COOKIE_TOKEN)?.value;
-  const tokenName = request.cookies.get(AUTH_COOKIE_TOKEN_NAME)?.value || "Authorization";
+  const tokenName = resolveSafeTokenHeaderName(request.cookies.get(AUTH_COOKIE_TOKEN_NAME)?.value);
   const refreshToken = request.cookies.get(AUTH_COOKIE_REFRESH)?.value;
   if (!token && !refreshToken) return;
   try {

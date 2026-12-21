@@ -4,6 +4,20 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhos
 
 export const DEFAULT_TIMEOUT = 10000;
 
+const ALLOWED_TOKEN_HEADER_NAMES = new Map<string, string>([
+  ["authorization", "Authorization"],
+  ["satoken", "satoken"],
+]);
+
+/**
+ * Restricts the upstream auth header name to known sa-token headers so a
+ * client-tampered `tokenName` cookie cannot inject arbitrary headers.
+ */
+export function resolveSafeTokenHeaderName(raw?: string | null): string {
+  if (!raw) return "Authorization";
+  return ALLOWED_TOKEN_HEADER_NAMES.get(raw.trim().toLowerCase()) ?? "Authorization";
+}
+
 /** Builds the sa-token auth header value: `Bearer <token>` for the default header name. */
 export function buildAuthHeader(token: string, tokenName: string): string {
   if (tokenName.toLowerCase() === "authorization") {

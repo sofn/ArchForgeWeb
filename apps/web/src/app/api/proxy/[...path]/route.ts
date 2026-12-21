@@ -1,6 +1,14 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { API_BASE, buildAuthHeader } from "@/lib/http/shared";
-import { AUTH_COOKIE_REFRESH, AUTH_COOKIE_TOKEN, AUTH_COOKIE_TOKEN_NAME, setAuthCookies } from "@/lib/http/auth-cookies";
+import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "@/lib/http/shared";
+import { normalizeProxyPath } from "@/lib/http/proxy-path";
+import {
+  AUTH_COOKIE_REFRESH,
+  AUTH_COOKIE_TOKEN,
+  AUTH_COOKIE_TOKEN_NAME,
+  setAuthCookies,
+  type TokenBundle,
+} from "@/lib/http/auth-cookies";
 import { clientIp, rateLimit, tooManyRequests } from "@/lib/http/rate-limit";
 
 /**
@@ -9,99 +17,102 @@ import { clientIp, rateLimit, tooManyRequests } from "@/lib/http/rate-limit";
  *
  *   browser → /api/proxy/* (cookies, same-origin) → Authorization header → API_BASE
  *
- * This is what makes HttpOnly cookies viable for an SPA: the browser cannot
- * read the tokens, and does not need to. It also fixes the old
- * credentials:"same-origin"-on-a-cross-origin-API mismatch: there is no
- * cross-origin request anymore, and CSP connect-src can lock down to 'self'.
+ * 401 handling: single-flight refresh scoped strictly to the caller's own
+ * refresh token hash (never shared across users), then a single retry with
+ * the request-local rotated token bundle.
  *
- * 401 handling: one single-flight refresh attempt (backend /web/refresh-token
- * with the HttpOnly refresh cookie), then a single retry with the rotated
- * token. Browser clients see plain 200/401 — no refresh queues in JS.
- *
- * Auth endpoints are blacklisted: login/register/refresh must go through
- * /api/auth/* so the tokens are exchanged for cookies and never appear in a
- * proxied response body.
+ * Path policy: only normalized `web/...` paths are forwarded, and auth
+ * endpoints remain blocked so raw tokens never appear in proxied responses.
  */
 
 const RATE_LIMIT = 120;
 const RATE_WINDOW_MS = 60_000;
 
-const PROXY_BLOCKLIST = new Set([
-  "web/login",
-  "web/register",
-  "web/refresh-token",
-  "web/logout",
-]);
+const API_ORIGIN = new URL(API_BASE).origin;
 
-/** Single-flight refresh across concurrent proxied requests (per instance). */
-let refreshInFlight: Promise<boolean> | null = null;
+/** Single-flight refresh scoped per refreshToken digest so concurrent users never cross-contaminate. */
+const refreshInFlightByToken = new Map<string, Promise<TokenBundle | null>>();
 
-async function performRefresh(request: NextRequest): Promise<boolean> {
-  const refreshToken = request.cookies.get(AUTH_COOKIE_REFRESH)?.value;
-  if (!refreshToken) return false;
+function tokenDigest(refreshToken: string): string {
+  return createHash("sha256").update(refreshToken).digest("hex");
+}
+
+async function performRefresh(refreshToken: string, fallbackTokenName: string): Promise<TokenBundle | null> {
   try {
     const res = await fetch(`${API_BASE}/web/refresh-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
+      redirect: "manual",
     });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const json = (await res.json().catch(() => null)) as {
       code?: number;
       data?: { accessToken?: string; tokenName?: string; refreshToken?: string };
     } | null;
-    if (!json || json.code !== 0 || !json.data?.accessToken) return false;
-    // Persist rotated credentials for THIS response; concurrent requests pick
-    // them up from the shared module state below.
-    rotated = {
+    if (!json || json.code !== 0 || !json.data?.accessToken) return null;
+    return {
       accessToken: json.data.accessToken,
-      tokenName: json.data.tokenName || request.cookies.get(AUTH_COOKIE_TOKEN_NAME)?.value || "Authorization",
+      tokenName: resolveSafeTokenHeaderName(json.data.tokenName || fallbackTokenName),
       refreshToken: json.data.refreshToken ?? refreshToken,
     };
-    return true;
   } catch {
-    return false;
+    return null;
   }
 }
 
-let rotated: { accessToken: string; tokenName: string; refreshToken?: string } | null = null;
-
-async function refreshOnce(request: NextRequest): Promise<boolean> {
-  refreshInFlight ??= performRefresh(request).finally(() => {
-    refreshInFlight = null;
-  });
-  return refreshInFlight;
+async function refreshOnce(refreshToken: string, fallbackTokenName: string): Promise<TokenBundle | null> {
+  const key = tokenDigest(refreshToken);
+  let pending = refreshInFlightByToken.get(key);
+  if (!pending) {
+    pending = performRefresh(refreshToken, fallbackTokenName).finally(() => {
+      refreshInFlightByToken.delete(key);
+    });
+    refreshInFlightByToken.set(key, pending);
+  }
+  return pending;
 }
 
 async function forward(request: NextRequest, method: string): Promise<Response> {
-  const pathname = decodeURIComponent(request.nextUrl.pathname.replace(/^\/api\/proxy\//, ""));
-  if (PROXY_BLOCKLIST.has(pathname)) {
-    return NextResponse.json({ code: 404, message: "Not found" }, { status: 404 });
+  const normalized = normalizeProxyPath(request.nextUrl.pathname);
+  if (!normalized.ok) {
+    return NextResponse.json(
+      { code: normalized.status, message: normalized.status === 400 ? "Bad request" : "Not found" },
+      { status: normalized.status }
+    );
   }
   if (!rateLimit(`proxy:${clientIp(request)}`, RATE_LIMIT, RATE_WINDOW_MS)) {
     return tooManyRequests(60);
   }
 
-  const token = request.cookies.get(AUTH_COOKIE_TOKEN)?.value ?? rotated?.accessToken;
-  const tokenName =
-    request.cookies.get(AUTH_COOKIE_TOKEN_NAME)?.value || rotated?.tokenName || "Authorization";
+  const token = request.cookies.get(AUTH_COOKIE_TOKEN)?.value;
+  const tokenName = resolveSafeTokenHeaderName(request.cookies.get(AUTH_COOKIE_TOKEN_NAME)?.value);
 
   const headers: Record<string, string> = {};
   const contentType = request.headers.get("content-type");
   if (contentType) headers["Content-Type"] = contentType;
   if (token) headers[tokenName] = buildAuthHeader(token, tokenName);
 
-  const target = `${API_BASE}/${pathname}${request.nextUrl.search}`;
+  const targetUrl = new URL(`/${normalized.encodedPath}${request.nextUrl.search}`, API_BASE);
+  if (targetUrl.origin !== API_ORIGIN) {
+    return NextResponse.json({ code: 400, message: "Bad request" }, { status: 400 });
+  }
   const hasBody = method !== "GET" && method !== "HEAD";
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
-  let res = await fetch(target, { method, headers, body });
+  let res = await fetch(targetUrl, { method, headers, body, redirect: "manual" });
+  let rotated: TokenBundle | null = null;
 
   if (res.status === 401 && token) {
-    const refreshed = await refreshOnce(request);
-    if (refreshed && rotated) {
-      headers[tokenName] = buildAuthHeader(rotated.accessToken, rotated.tokenName);
-      res = await fetch(target, { method, headers, body });
+    const refreshToken = request.cookies.get(AUTH_COOKIE_REFRESH)?.value;
+    if (refreshToken) {
+      rotated = await refreshOnce(refreshToken, tokenName);
+      if (rotated) {
+        const nextHeaderName = resolveSafeTokenHeaderName(rotated.tokenName || tokenName);
+        delete headers[tokenName];
+        headers[nextHeaderName] = buildAuthHeader(rotated.accessToken, nextHeaderName);
+        res = await fetch(targetUrl, { method, headers, body, redirect: "manual" });
+      }
     }
   }
 
@@ -112,7 +123,6 @@ async function forward(request: NextRequest, method: string): Promise<Response> 
   const response = new NextResponse(res.body, { status: res.status, headers: responseHeaders });
   if (rotated) {
     setAuthCookies(response, rotated);
-    rotated = null;
   }
   return response;
 }

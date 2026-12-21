@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import createClient from "openapi-fetch";
 import type { paths } from "@/types/schema";
-import { API_BASE, buildAuthHeader, parseErrorResponse } from "./shared";
+import { API_BASE, buildAuthHeader, parseErrorResponse, resolveSafeTokenHeaderName } from "./shared";
 
 /**
  * Server-side counterpart of the browser http client.
@@ -28,7 +28,7 @@ export interface ServerAuth {
 export async function readServerAuth(): Promise<ServerAuth> {
   const store = await cookies();
   const token = store.get("token")?.value ?? "";
-  const tokenName = store.get("tokenName")?.value || "Authorization";
+  const tokenName = resolveSafeTokenHeaderName(store.get("tokenName")?.value);
   const refreshToken = store.get("refreshToken")?.value ?? null;
   return { token, tokenName, refreshToken };
 }
@@ -60,7 +60,8 @@ export function createServerApi(auth: ServerAuth): ReturnType<typeof createClien
   const serverFetch: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     if (auth.token) {
-      headers.set(auth.tokenName, buildAuthHeader(auth.token, auth.tokenName));
+      const safeHeader = resolveSafeTokenHeaderName(auth.tokenName);
+      headers.set(safeHeader, buildAuthHeader(auth.token, safeHeader));
     }
     // NO AbortSignal here on purpose: Next.js excludes signal-carrying fetches
     // from the Data Cache, which would silently disable `revalidate`/ISR for
