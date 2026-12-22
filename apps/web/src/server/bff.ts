@@ -5,7 +5,12 @@ import { normalizeProxyPath } from "../lib/http/proxy-path.js";
 import { rateLimit } from "../lib/http/rate-limit.js";
 import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "../lib/http/shared.js";
 import { DEFAULT_LOCALE } from "../lib/routes.js";
-import { renderSitemap, type ArticleLookup, type ArticleMeta } from "./head.js";
+import {
+  renderSitemap,
+  stripTrailingSlashes,
+  type ArticleLookup,
+  type ArticleMeta,
+} from "./head.js";
 import {
   AUTH_COOKIE_REFRESH,
   AUTH_COOKIE_TOKEN,
@@ -183,7 +188,7 @@ async function refreshOnce(
 
 export function publicSiteOrigin(fallback: string): string {
   const configured = process.env.SITE_URL?.trim();
-  return configured ? configured.replace(/\/+$/, "") : fallback;
+  return configured ? stripTrailingSlashes(configured) : fallback;
 }
 
 interface CachedArticleHead {
