@@ -79,6 +79,10 @@ test.describe("articles", () => {
     if (title) {
       await expect(page.getByText(title.trim()).first()).toBeVisible();
     }
+
+    await page.getByRole("link", { name: "Login", exact: true }).click();
+    await expect(page).toHaveURL(/\/en\/login$/);
+    await expect(page).toHaveTitle("ArchForgeWeb — Modern Community & Workspace");
   });
 
   test("missing chunks answer 404 instead of the HTML shell", async ({ request }) => {
