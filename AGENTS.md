@@ -44,7 +44,7 @@ node apps/web/scripts/verify.mjs --json   # machine-readable summary
 Per-edit protocol:
 
 - After editing browser or server code: `pnpm lint && pnpm typecheck` and the affected test file
-  (`pnpm --filter @archforge/web exec vitest run apps/web/src/...test.ts`).
+  (`pnpm --filter @archforge/web exec vitest run src/...test.ts`).
 - After changing gates, config or dependencies: `pnpm verify --contract --audit`.
 - Before claiming complete: `pnpm verify --e2e --contract --audit` and record the evidence in the
   change `execution-log.md`.

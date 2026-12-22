@@ -77,7 +77,8 @@ docker run -p 3000:3000 \
 
 服务器监听 `PORT`（默认 3000），并提供 `/healthz` 存活探针。前面有反向代理时必须设置
 `X-Forwarded-Proto` 并覆盖 `X-Forwarded-Host`（BFF 据此推导公开源），且把 `TRUSTED_PROXY_HOPS`
-设为代理跳数。后端侧请把 `WEB_PUBLIC_URL` 设为站点源（或 `<site>/api/proxy` 以经 BFF 提供文件下载），
+设为代理跳数。后端侧请把 `WEB_PUBLIC_URL` 设为 `<site>/api/proxy` 以经 BFF 提供文件下载；
+设为站点源仅在边缘代理同时把 `/web/file/` 请求转发给后端时才可行。
 并把 BFF 地址加入 `TRUSTED_PROXIES`，后端按 IP 的限流才能看到真实访客。
 
 ## License

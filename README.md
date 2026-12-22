@@ -80,9 +80,10 @@ docker run -p 3000:3000 \
 The server listens on `PORT` (default 3000) and serves `/healthz` for liveness checks. When a
 reverse proxy is in front of the container, it must set `X-Forwarded-Proto` and overwrite
 `X-Forwarded-Host` (the BFF derives its public origin from it), and `TRUSTED_PROXY_HOPS` must be
-set to the number of proxy hops. On the backend side, set `WEB_PUBLIC_URL` to the site origin (or
-`<site>/api/proxy` to serve files through the BFF) and include the BFF address in
-`TRUSTED_PROXIES` so per-IP backend limits see real visitors.
+set to the number of proxy hops. On the backend side, set `WEB_PUBLIC_URL` to
+`<site>/api/proxy` so uploaded files are served through the BFF. Setting it to the site origin
+instead only works if the edge proxy also forwards `/web/file/` requests to the backend.
+Include the BFF address in `TRUSTED_PROXIES` so per-IP backend limits see real visitors.
 
 ## License
 

@@ -5,8 +5,10 @@
 /.github/                         @sofn
 /.husky/                          @sofn
 /package.json                     @sofn
+/.npmrc                           @sofn
 /pnpm-workspace.yaml              @sofn
 /pnpm-lock.yaml                   @sofn
+/turbo.json                       @sofn
 /commitlint.config.mjs            @sofn
 /Dockerfile                       @sofn
 /.dockerignore                    @sofn
@@ -24,3 +26,4 @@
 /apps/web/src/server/             @sofn
 /apps/web/src/lib/http/           @sofn
 /apps/web/src/lib/routes.ts       @sofn
+/apps/web/src/repo-context.test.ts @sofn
