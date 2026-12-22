@@ -9,11 +9,19 @@
 // T2: a path with a code owner (.github/CODEOWNERS) — owner approves the plan and reviews the PR.
 // T1: non-test files under apps/web/.   T0: everything else.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const FIXED_GIT_PATHS = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+
+function resolveGitBinary() {
+  for (const candidate of FIXED_GIT_PATHS) {
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error(`git binary not found in fixed system paths: ${FIXED_GIT_PATHS.join(", ")}`);
+}
 
 export function parseCodeowners(text) {
   const rules = [];
@@ -55,7 +63,7 @@ function isTestFile(file) {
 export function classify(rules, files) {
   const owned = [];
   const production = [];
-  for (const file of [...new Set(files)].sort()) {
+  for (const file of [...new Set(files)].sort((a, b) => a.localeCompare(b))) {
     const pattern = owningPattern(rules, file);
     if (pattern) {
       owned.push(`T2  ${file}  (CODEOWNERS: ${pattern})`);
@@ -69,9 +77,10 @@ export function classify(rules, files) {
 }
 
 function changedPaths(base) {
+  const gitBinary = resolveGitBinary();
   const git = (...args) => {
     try {
-      return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" })
+      return execFileSync(gitBinary, args, { cwd: ROOT, encoding: "utf8" })
         .split(/\r?\n/)
         .filter(Boolean);
     } catch (error) {

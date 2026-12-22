@@ -19,6 +19,15 @@ export type ArticleLookup = (slug: string) => Promise<ArticleMeta | null | undef
 
 const AUTH_PAGES = new Set(["/login", "/register", "/forgot-password"]);
 
+/** Linear-time trailing slash trimmer (avoids regex backtracking on long slash runs). */
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -125,7 +134,7 @@ export async function resolvePageHead(
 ): Promise<PageHead> {
   const locale = localeFromPath(pathname);
   const path = stripLocale(pathname);
-  const normalizedSite = site.replace(/\/+$/, "");
+  const normalizedSite = stripTrailingSlashes(site);
 
   if (!isKnownPath(pathname)) {
     return { status: 404, html: defaultHead(locale, true) };
@@ -174,7 +183,7 @@ export async function resolvePageHead(
 
 /** Renders the sitemap XML: four static pages plus every article in both locales. */
 export function renderSitemap(site: string, slugs: string[]): string {
-  const normalizedSite = site.replace(/\/+$/, "");
+  const normalizedSite = stripTrailingSlashes(site);
   const urls = [
     `${normalizedSite}/en`,
     `${normalizedSite}/zh`,
