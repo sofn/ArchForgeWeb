@@ -20,6 +20,7 @@ const flags = new Set(args);
 const jsonMode = flags.has("--json");
 
 const steps = [
+  { name: "format", command: "pnpm format:check" },
   { name: "lint", command: "pnpm lint" },
   { name: "typecheck", command: "pnpm typecheck" },
   { name: "test", command: "pnpm test" },

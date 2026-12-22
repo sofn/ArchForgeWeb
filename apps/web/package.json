@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "vite --port 3000",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/server/index.js",
     "preview": "node dist-server/server/index.js",

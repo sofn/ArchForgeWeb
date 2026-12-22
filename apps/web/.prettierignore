@@ -5,3 +5,7 @@ coverage
 *.lock
 pnpm-lock.yaml
 *.log
+dist-server
+playwright-report
+test-results
+src/types
