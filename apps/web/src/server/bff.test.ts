@@ -458,7 +458,11 @@ describe("BFF auth and proxy success paths", () => {
       return new Response(
         JSON.stringify({
           code: 0,
-          data: { accessToken: "new-token", refreshToken: "new-refresh", tokenName: "Authorization" },
+          data: {
+            accessToken: "new-token",
+            refreshToken: "new-refresh",
+            tokenName: "Authorization",
+          },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
@@ -515,7 +519,7 @@ describe("BFF auth and proxy success paths", () => {
     const ctx = createMockReqRes({ url: "/rss.xml" });
     await handleBffRequest(ctx.req, ctx.res, { isProd: false });
     expect(ctx.getStatus()).toBe(200);
-    expect(ctx.getText()).toContain("<rss version=\"2.0\">");
+    expect(ctx.getText()).toContain('<rss version="2.0">');
   });
 });
 

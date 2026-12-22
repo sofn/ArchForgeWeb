@@ -124,10 +124,7 @@ function sendRedirect(
 
 const AUTH_BODY_BYTES = 64 * 1024;
 
-async function readBody(
-  req: IncomingMessage,
-  maxBytes: number = MAX_BODY_BYTES
-): Promise<Buffer> {
+async function readBody(req: IncomingMessage, maxBytes: number = MAX_BODY_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
@@ -383,7 +380,10 @@ export async function handleBffRequest(
     const locale = url.searchParams.get("locale") === "zh" ? "zh" : "en";
     let itemsXml = "";
     try {
-      const upstream = await upstreamFetch(req, `${API_BASE}/web/articles?currentPage=1&pageSize=20`);
+      const upstream = await upstreamFetch(
+        req,
+        `${API_BASE}/web/articles?currentPage=1&pageSize=20`
+      );
       if (upstream.ok) {
         const json = (await upstream.json()) as {
           code?: number;
@@ -608,12 +608,7 @@ export async function handleBffRequest(
       if (target) {
         sendRedirect(res, new URL(target, origin).toString(), clearCookies);
       } else {
-        sendJson(
-          res,
-          200,
-          { code: 0, message: "ok", data: true },
-          { "Set-Cookie": clearCookies }
-        );
+        sendJson(res, 200, { code: 0, message: "ok", data: true }, { "Set-Cookie": clearCookies });
       }
       return true;
     }

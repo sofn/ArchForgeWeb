@@ -7,7 +7,10 @@ export interface SitePageMeta {
   description: string;
 }
 
-export const SITE_META: Record<AppLocale, { default: SitePageMeta; home: SitePageMeta; articles: SitePageMeta }> = {
+export const SITE_META: Record<
+  AppLocale,
+  { default: SitePageMeta; home: SitePageMeta; articles: SitePageMeta }
+> = {
   en: {
     default: {
       title: "ArchForgeWeb — Modern Community & Workspace",
@@ -39,9 +42,6 @@ export const SITE_META: Record<AppLocale, { default: SitePageMeta; home: SitePag
   },
 };
 
-export function siteMeta(
-  locale: AppLocale,
-  page: "default" | "home" | "articles"
-): SitePageMeta {
+export function siteMeta(locale: AppLocale, page: "default" | "home" | "articles"): SitePageMeta {
   return SITE_META[locale][page] ?? SITE_META[locale].default;
 }

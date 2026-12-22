@@ -63,7 +63,9 @@ describe("resolvePageHead", () => {
     expect(head.html).toContain(
       '<link rel="alternate" hreflang="en" href="https://www.example.com/en/articles/hello" />'
     );
-    expect(head.html).toContain('<meta property="og:title" content="Hello &lt;b&gt;World&lt;/b&gt;" />');
+    expect(head.html).toContain(
+      '<meta property="og:title" content="Hello &lt;b&gt;World&lt;/b&gt;" />'
+    );
     expect(head.html).toContain('<script type="application/ld+json">');
     expect(head.html).toContain('"@context":"https://schema.org"');
     expect(head.html).toContain('"@type":"Article"');
@@ -122,7 +124,7 @@ describe("stampIndexHtml head handling", () => {
   it("replaces the marked head segment and stamps JSON-LD scripts", () => {
     const template =
       '<html lang="en"><head><!--head:start--><title>Old</title><!--head:end--></head><body><script type="application/ld+json">{}</script></body></html>';
-    const html = stampIndexHtml(template, "abc", "zh", '<title>New</title>');
+    const html = stampIndexHtml(template, "abc", "zh", "<title>New</title>");
     expect(html).toContain('<html lang="zh"');
     expect(html).toContain("<title>New</title>");
     expect(html).not.toContain("<title>Old</title>");

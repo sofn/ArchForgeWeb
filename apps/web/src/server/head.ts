@@ -1,10 +1,4 @@
-import {
-  LOCALES,
-  PRIVATE_PATHS,
-  isKnownPath,
-  localeFromPath,
-  stripLocale,
-} from "../lib/routes.js";
+import { LOCALES, PRIVATE_PATHS, isKnownPath, localeFromPath, stripLocale } from "../lib/routes.js";
 import { SITE_NAME, siteMeta } from "../lib/site-meta.js";
 
 export interface ArticleMeta {
@@ -137,10 +131,7 @@ export async function resolvePageHead(
   if (!isKnownPath(pathname)) {
     return { status: 404, html: defaultHead(locale, true) };
   }
-  if (
-    AUTH_PAGES.has(path) ||
-    (PRIVATE_PATHS as readonly string[]).includes(path)
-  ) {
+  if (AUTH_PAGES.has(path) || (PRIVATE_PATHS as readonly string[]).includes(path)) {
     return { status: 200, html: defaultHead(locale, true) };
   }
   if (path === "/") {

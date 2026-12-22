@@ -53,4 +53,3 @@ describe("vite dev server", () => {
     expect(response.headers.get("location")).toBe("/en/login?from=%2Fen%2Fprofile");
   });
 });
-

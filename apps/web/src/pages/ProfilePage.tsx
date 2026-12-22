@@ -1,12 +1,4 @@
-import {
-  Bell,
-  BookOpen,
-  Camera,
-  ChevronRight,
-  KeyRound,
-  LogOut,
-  ShieldCheck,
-} from "lucide-react";
+import { Bell, BookOpen, Camera, ChevronRight, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -94,16 +86,16 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-1">
         <h1 className="text-3xl font-bold tracking-tight">{t("profile.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("profile.subtitle")}</p>
+        <p className="text-muted-foreground text-sm">{t("profile.subtitle")}</p>
       </div>
 
       {/* Hero Account Card */}
       <Card className="overflow-hidden">
-        <div className="hero-mesh h-24 border-b border-border/60" />
+        <div className="hero-mesh border-border/60 h-24 border-b" />
         <CardContent className="-mt-10 flex flex-col gap-5 p-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-4">
             <div className="relative">
-              <Avatar className="h-20 w-20 border-4 border-card shadow-md">
+              <Avatar className="border-card h-20 w-20 border-4 shadow-md">
                 {(preview || user?.avatar) && (
                   <AvatarImage src={preview || user?.avatar} alt={displayName} />
                 )}
@@ -113,7 +105,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 aria-label={t("profile.uploadAvatar")}
-                className="absolute right-0 bottom-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground"
+                className="border-border bg-card text-foreground hover:bg-primary hover:text-primary-foreground absolute right-0 bottom-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors"
               >
                 <Camera className="h-3.5 w-3.5" />
               </button>
@@ -137,7 +129,7 @@ export default function ProfilePage() {
                   {t("profile.memberBadge")}
                 </Badge>
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground text-sm">
                 @{user?.username ?? "—"} · {t("profile.userId")} #{user?.userId ?? "—"}
               </p>
             </div>
@@ -158,7 +150,7 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 gap-4">
         {actionCards.map(({ to, title, desc, icon: Icon, accent }) => (
           <Link key={to} to={to} className="group">
-            <Card className="transition-all duration-150 hover:border-primary/40 hover:shadow-sm">
+            <Card className="hover:border-primary/40 transition-all duration-150 hover:shadow-sm">
               <CardContent className="flex items-center justify-between gap-4 p-5">
                 <div className="flex items-center gap-4">
                   <span
@@ -167,13 +159,13 @@ export default function ProfilePage() {
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground group-hover:text-primary">
+                    <h3 className="text-foreground group-hover:text-primary text-sm font-semibold">
                       {title}
                     </h3>
-                    <p className="text-xs text-muted-foreground">{desc}</p>
+                    <p className="text-muted-foreground text-xs">{desc}</p>
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                <ChevronRight className="text-muted-foreground group-hover:text-primary h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </CardContent>
             </Card>
           </Link>

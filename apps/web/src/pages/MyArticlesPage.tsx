@@ -40,11 +40,11 @@ export default function MyArticlesPage() {
             to={localePath(`/articles/${row.original.slug}`)}
             className="group flex flex-col gap-0.5"
           >
-            <span className="font-medium text-foreground group-hover:text-primary">
+            <span className="text-foreground group-hover:text-primary font-medium">
               {row.original.title}
             </span>
             {row.original.summary && (
-              <span className="line-clamp-1 max-w-md text-xs text-muted-foreground">
+              <span className="text-muted-foreground line-clamp-1 max-w-md text-xs">
                 {row.original.summary}
               </span>
             )}
@@ -76,7 +76,7 @@ export default function MyArticlesPage() {
         accessorKey: "publishTime",
         header: t("articles.colPublished"),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {row.original.publishTime ? formatDateTime(row.original.publishTime, locale) : "—"}
           </span>
         ),
@@ -129,11 +129,11 @@ export default function MyArticlesPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1.5">
           <h1 className="text-3xl font-bold tracking-tight">{t("articles.myArticles.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("articles.myArticles.subtitle")}</p>
+          <p className="text-muted-foreground text-sm">{t("articles.myArticles.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
+          <div className="border-border bg-card inline-flex items-center rounded-lg border p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("table")}
@@ -178,8 +178,8 @@ export default function MyArticlesPage() {
           enablePagination={false}
           emptyState={
             <div className="flex flex-col items-center gap-3 py-6">
-              <FileText className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">{t("articles.myArticles.empty")}</p>
+              <FileText className="text-muted-foreground/40 h-8 w-8" />
+              <p className="text-muted-foreground text-sm">{t("articles.myArticles.empty")}</p>
               <Button size="sm" asChild>
                 <Link to={localePath("/write")}>{t("articles.myArticles.write")}</Link>
               </Button>
@@ -195,8 +195,8 @@ export default function MyArticlesPage() {
       ) : articles.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-            <FileText className="h-9 w-9 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">{t("articles.myArticles.empty")}</p>
+            <FileText className="text-muted-foreground/40 h-9 w-9" />
+            <p className="text-muted-foreground text-sm">{t("articles.myArticles.empty")}</p>
             <Button asChild>
               <Link to={localePath("/write")}>{t("articles.myArticles.write")}</Link>
             </Button>

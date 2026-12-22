@@ -11,8 +11,8 @@ export default function NotFoundPage() {
     <div className="flex min-h-[60vh] items-center justify-center p-6">
       <Card className="w-full max-w-md text-center">
         <CardContent className="space-y-4 p-8">
-          <p className="text-5xl font-extrabold tracking-tight text-primary">404</p>
-          <p className="text-sm text-muted-foreground">{t("not_found")}</p>
+          <p className="text-primary text-5xl font-extrabold tracking-tight">404</p>
+          <p className="text-muted-foreground text-sm">{t("not_found")}</p>
           <Button asChild>
             <Link to={localePath("/")}>
               <Home className="h-4 w-4" />

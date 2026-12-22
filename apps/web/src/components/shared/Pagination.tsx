@@ -16,7 +16,7 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
 
   return (
     <div className="flex items-center justify-between pt-2">
-      <span className="text-xs text-muted-foreground tabular-nums">
+      <span className="text-muted-foreground text-xs tabular-nums">
         {t("page")} {page} / {totalPages}
       </span>
       <div className="flex items-center gap-2">

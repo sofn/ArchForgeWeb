@@ -50,12 +50,12 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl">
+    <header className="border-border/70 bg-background/80 sticky top-0 z-40 w-full border-b backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-6">
           <Link
             to={localePath("/")}
-            className="flex items-center gap-2.5 text-base font-bold tracking-tight text-foreground transition-opacity hover:opacity-85"
+            className="text-foreground flex items-center gap-2.5 text-base font-bold tracking-tight transition-opacity hover:opacity-85"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
               <Sparkles className="h-4 w-4" />
@@ -96,7 +96,7 @@ export function Header() {
                   <button
                     type="button"
                     aria-label={t("profile")}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-card py-1 pr-3 pl-1 text-sm font-medium text-foreground shadow-2xs transition-colors hover:border-primary/40"
+                    className="border-border/80 bg-card text-foreground hover:border-primary/40 inline-flex cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium shadow-2xs transition-colors"
                   >
                     <Avatar className="h-7 w-7">
                       {user?.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
@@ -137,7 +137,7 @@ export function Header() {
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleLogout()}
-                className="h-9 gap-1.5 text-muted-foreground hover:text-destructive"
+                className="text-muted-foreground hover:text-destructive h-9 gap-1.5"
               >
                 <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("logout")}</span>

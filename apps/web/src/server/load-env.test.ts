@@ -19,8 +19,14 @@ describe("loadEnvFiles", () => {
     cleanupEnv();
     const dir = mkdtempSync(path.join(tmpdir(), "archforge-env-"));
     try {
-      writeFileSync(path.join(dir, ".env.local"), "ARCHFORGE_LOAD_ENV_A=local\nARCHFORGE_LOAD_ENV_B=local\n");
-      writeFileSync(path.join(dir, ".env"), "ARCHFORGE_LOAD_ENV_A=env\nARCHFORGE_LOAD_ENV_C=file\n");
+      writeFileSync(
+        path.join(dir, ".env.local"),
+        "ARCHFORGE_LOAD_ENV_A=local\nARCHFORGE_LOAD_ENV_B=local\n"
+      );
+      writeFileSync(
+        path.join(dir, ".env"),
+        "ARCHFORGE_LOAD_ENV_A=env\nARCHFORGE_LOAD_ENV_C=file\n"
+      );
       loadEnvFiles(dir);
       expect(process.env.ARCHFORGE_LOAD_ENV_A).toBe("local");
       expect(process.env.ARCHFORGE_LOAD_ENV_B).toBe("local");

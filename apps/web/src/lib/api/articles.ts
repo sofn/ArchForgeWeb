@@ -35,9 +35,7 @@ export async function getMyArticles(
 }
 
 export async function getArticle(slug: string): Promise<WebArticleDetail> {
-  return unwrap<WebArticleDetail>(
-    api.GET("/web/articles/{slug}", { params: { path: { slug } } })
-  );
+  return unwrap<WebArticleDetail>(api.GET("/web/articles/{slug}", { params: { path: { slug } } }));
 }
 
 export async function createArticle(data: WebArticleCreateRequest): Promise<number> {

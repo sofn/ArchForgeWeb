@@ -13,11 +13,11 @@ export function AuthLayout() {
   const features = [t("auth.feature1"), t("auth.feature2"), t("auth.feature3")];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="bg-background text-foreground min-h-screen">
       <SessionSync />
       <div className="grid min-h-screen lg:grid-cols-2">
         {/* Left brand showcase panel */}
-        <div className="hero-mesh relative hidden flex-col justify-between border-r border-border/70 p-12 lg:flex">
+        <div className="hero-mesh border-border/70 relative hidden flex-col justify-between border-r p-12 lg:flex">
           <Link
             to={localePath("/")}
             className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight"
@@ -29,23 +29,23 @@ export function AuthLayout() {
           </Link>
 
           <div className="max-w-md space-y-6">
-            <h2 className="text-3xl font-bold tracking-tight text-foreground">
+            <h2 className="text-foreground text-3xl font-bold tracking-tight">
               {t("auth.heroTagline")}
             </h2>
-            <p className="text-base leading-relaxed text-muted-foreground">
+            <p className="text-muted-foreground text-base leading-relaxed">
               {t("auth.heroDescription")}
             </p>
             <ul className="space-y-3 pt-2">
               {features.map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5 text-sm text-foreground/90">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <li key={feat} className="text-foreground/90 flex items-start gap-2.5 text-sm">
+                  <CheckCircle2 className="text-primary mt-0.5 h-4 w-4 shrink-0" />
                   <span>{feat}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             ArchForge Platform · HttpOnly BFF · Nonce CSP
           </p>
         </div>

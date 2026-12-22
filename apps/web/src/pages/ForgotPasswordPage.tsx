@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
   return (
     <Card className="border-border/80 shadow-sm">
       <CardHeader className="space-y-1.5">
-        <h1 className="text-2xl font-bold leading-snug tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl leading-snug font-bold tracking-tight">{t("title")}</h1>
         <CardDescription>{t("subtitle")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -88,9 +88,7 @@ export default function ForgotPasswordPage() {
           <div className="space-y-1.5">
             <Label htmlFor="fp-email">{t("email")}</Label>
             <Input id="fp-email" type="email" autoComplete="email" {...register("email")} />
-            {errors.email && (
-              <p className="text-xs text-destructive">{t("error_invalid_email")}</p>
-            )}
+            {errors.email && <p className="text-destructive text-xs">{t("error_invalid_email")}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -107,9 +105,7 @@ export default function ForgotPasswordPage() {
                 {countdown > 0 ? t("countdown", { seconds: countdown }) : t("sendCode")}
               </Button>
             </div>
-            {errors.code && (
-              <p className="text-xs text-destructive">{t("error_code_required")}</p>
-            )}
+            {errors.code && <p className="text-destructive text-xs">{t("error_code_required")}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -121,7 +117,7 @@ export default function ForgotPasswordPage() {
               {...register("newPassword")}
             />
             {errors.newPassword && (
-              <p className="text-xs text-destructive">{t("error_password_weak")}</p>
+              <p className="text-destructive text-xs">{t("error_password_weak")}</p>
             )}
           </div>
 
@@ -134,7 +130,7 @@ export default function ForgotPasswordPage() {
               {...register("confirmPassword")}
             />
             {errors.confirmPassword && (
-              <p className="text-xs text-destructive">{t("error_password_mismatch")}</p>
+              <p className="text-destructive text-xs">{t("error_password_mismatch")}</p>
             )}
           </div>
 
@@ -148,8 +144,8 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
 
-        <p className="text-center text-xs text-muted-foreground">
-          <Link to={localePath("/login")} className="font-medium text-primary hover:underline">
+        <p className="text-muted-foreground text-center text-xs">
+          <Link to={localePath("/login")} className="text-primary font-medium hover:underline">
             {t("backToLogin")}
           </Link>
         </p>

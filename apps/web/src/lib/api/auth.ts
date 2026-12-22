@@ -63,9 +63,7 @@ export async function changePassword(data: WebChangePasswordRequest): Promise<bo
   return unwrap<boolean>(api.POST("/web/user/change-password", { body: data }));
 }
 
-export async function sendVerificationCode(
-  data: WebSendVerificationCodeRequest
-): Promise<boolean> {
+export async function sendVerificationCode(data: WebSendVerificationCodeRequest): Promise<boolean> {
   return unwrap<boolean>(api.POST("/web/verification-code/send", { body: data }));
 }
 

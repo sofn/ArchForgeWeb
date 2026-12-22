@@ -44,7 +44,12 @@ export default function ChangePasswordPage() {
 
   const newPwdValue = useWatch({ control, name: "newPassword" }) ?? "";
   const strength = calcStrength(newPwdValue);
-  const strengthLabels = [t("strengthWeak"), t("strengthFair"), t("strengthGood"), t("strengthStrong")];
+  const strengthLabels = [
+    t("strengthWeak"),
+    t("strengthFair"),
+    t("strengthGood"),
+    t("strengthStrong"),
+  ];
   const strengthColors = ["bg-red-500", "bg-amber-500", "bg-sky-500", "bg-emerald-500"];
 
   const onSubmit = handleSubmit(async (values) => {
@@ -67,7 +72,7 @@ export default function ChangePasswordPage() {
     <div className="mx-auto max-w-lg space-y-6">
       <Card>
         <CardHeader>
-          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div className="bg-primary/10 text-primary mb-2 flex h-11 w-11 items-center justify-center rounded-2xl">
             <KeyRound className="h-5 w-5" />
           </div>
           <CardTitle className="text-2xl">{t("title")}</CardTitle>
@@ -97,7 +102,7 @@ export default function ChangePasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowPwd((v) => !v)}
-                  className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
                 >
                   {showPwd ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 </button>
@@ -120,14 +125,12 @@ export default function ChangePasswordPage() {
                       />
                     ))}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-muted-foreground text-[11px]">
                     {t("strength")}: {strengthLabels[Math.max(0, strength - 1)]}
                   </p>
                 </div>
               )}
-              {errors.newPassword && (
-                <p className="text-xs text-destructive">{t("error_weak")}</p>
-              )}
+              {errors.newPassword && <p className="text-destructive text-xs">{t("error_weak")}</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -139,7 +142,7 @@ export default function ChangePasswordPage() {
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="text-xs text-destructive">{t("error_mismatch")}</p>
+                <p className="text-destructive text-xs">{t("error_mismatch")}</p>
               )}
             </div>
 

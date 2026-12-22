@@ -89,9 +89,7 @@ describe("repository context stays true to the code", () => {
 
   it("only references existing pnpm scripts in the rule files", () => {
     const rootScripts = Object.keys(JSON.parse(readRepoFile("package.json")).scripts ?? {});
-    const webScripts = Object.keys(
-      JSON.parse(readRepoFile("apps/web/package.json")).scripts ?? {}
-    );
+    const webScripts = Object.keys(JSON.parse(readRepoFile("apps/web/package.json")).scripts ?? {});
     const available = new Set([...rootScripts, ...webScripts]);
     const builtins = new Set([
       "install",
@@ -202,11 +200,7 @@ describe("repository context stays true to the code", () => {
       if (route === "/" || route === "*" || route.startsWith("/")) continue;
       routes.add(`/${route}`);
     }
-    const expected = new Set<string>([
-      ...PUBLIC_PATHS,
-      ...PRIVATE_PATHS,
-      "/articles/:slug",
-    ]);
+    const expected = new Set<string>([...PUBLIC_PATHS, ...PRIVATE_PATHS, "/articles/:slug"]);
     expect([...routes].sort()).toEqual([...expected].sort());
   });
 

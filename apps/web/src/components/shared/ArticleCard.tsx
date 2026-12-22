@@ -26,8 +26,8 @@ export function ArticleCard({ article }: ArticleCardProps) {
 
   return (
     <Link to={localePath(`/articles/${article.slug}`)} className="group block h-full">
-      <Card className="flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-        <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted">
+      <Card className="hover:border-primary/40 flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+        <div className="border-border/60 bg-muted relative aspect-[16/10] w-full overflow-hidden border-b">
           {hasCover ? (
             <img
               src={article.coverImageUrl}
@@ -40,8 +40,8 @@ export function ArticleCard({ article }: ArticleCardProps) {
             <div
               className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient}`}
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/50 bg-card/70 shadow-xs backdrop-blur-xs">
-                <FileText className="h-5 w-5 text-primary/70" />
+              <div className="border-border/50 bg-card/70 flex h-11 w-11 items-center justify-center rounded-2xl border shadow-xs backdrop-blur-xs">
+                <FileText className="text-primary/70 h-5 w-5" />
               </div>
             </div>
           )}
@@ -59,22 +59,22 @@ export function ArticleCard({ article }: ArticleCardProps) {
 
         <CardContent className="flex flex-1 flex-col justify-between p-5">
           <div className="space-y-2">
-            <h3 className="line-clamp-2 text-base font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
+            <h3 className="text-foreground group-hover:text-primary line-clamp-2 text-base leading-snug font-semibold tracking-tight transition-colors">
               {article.title}
             </h3>
             {article.summary && (
-              <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+              <p className="text-muted-foreground line-clamp-2 text-sm leading-relaxed">
                 {article.summary}
               </p>
             )}
           </div>
 
-          <div className="mt-4 flex items-center justify-between pt-3 text-xs text-muted-foreground border-t border-border/50">
+          <div className="text-muted-foreground border-border/50 mt-4 flex items-center justify-between border-t pt-3 text-xs">
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Calendar className="h-3.5 w-3.5" />
               {article.publishTime ? formatDateTime(article.publishTime, locale) : "—"}
             </span>
-            <ArrowUpRight className="h-4 w-4 text-muted-foreground/60 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+            <ArrowUpRight className="text-muted-foreground/60 group-hover:text-primary h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </div>
         </CardContent>
       </Card>

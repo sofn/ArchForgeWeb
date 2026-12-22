@@ -33,7 +33,7 @@ export function ThemeToggle() {
           <DropdownMenuItem
             key={value}
             onClick={() => setTheme(value)}
-            className={theme === value ? "bg-secondary font-medium text-primary" : ""}
+            className={theme === value ? "bg-secondary text-primary font-medium" : ""}
           >
             <Icon className="h-4 w-4" />
             {label}

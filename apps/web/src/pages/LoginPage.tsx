@@ -48,7 +48,7 @@ export default function LoginPage() {
   return (
     <Card className="border-border/80 shadow-sm">
       <CardHeader className="space-y-1.5">
-        <h1 className="text-2xl font-bold leading-snug tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl leading-snug font-bold tracking-tight">{t("title")}</h1>
         <CardDescription>{t("subtitle")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -63,9 +63,7 @@ export default function LoginPage() {
               placeholder={t("usernamePlaceholder")}
               {...register("username")}
             />
-            {errors.username && (
-              <p className="text-xs text-destructive">{t("error_missing")}</p>
-            )}
+            {errors.username && <p className="text-destructive text-xs">{t("error_missing")}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -73,7 +71,7 @@ export default function LoginPage() {
               <Label htmlFor="login-password">{t("password")}</Label>
               <Link
                 to={localePath("/forgot-password")}
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-primary text-xs font-medium hover:underline"
               >
                 {t("forgotPassword")}
               </Link>
@@ -91,14 +89,12 @@ export default function LoginPage() {
                 type="button"
                 aria-label="Toggle visibility"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {errors.password && (
-              <p className="text-xs text-destructive">{t("error_missing")}</p>
-            )}
+            {errors.password && <p className="text-destructive text-xs">{t("error_missing")}</p>}
           </div>
 
           <Button
@@ -111,17 +107,17 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex items-center justify-between pt-2 text-xs">
           <Link
             to={localePath("/")}
-            className="inline-flex items-center gap-1 hover:text-foreground"
+            className="hover:text-foreground inline-flex items-center gap-1"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t("backToHome")}
           </Link>
           <span>
             {t("noAccount")}{" "}
-            <Link to={localePath("/register")} className="font-medium text-primary hover:underline">
+            <Link to={localePath("/register")} className="text-primary font-medium hover:underline">
               {t("register")}
             </Link>
           </span>

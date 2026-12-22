@@ -98,11 +98,13 @@ const eslintConfig = [
         },
         {
           selector: "JSXAttribute[name.name='to'] > Literal[value=/^\\//]",
-          message: "Routes are locale-prefixed: build the path with localePath() instead of a literal path.",
+          message:
+            "Routes are locale-prefixed: build the path with localePath() instead of a literal path.",
         },
         {
           selector: "CallExpression[callee.name='navigate'] > Literal[value=/^\\//]",
-          message: "Routes are locale-prefixed: build the path with localePath() instead of a literal path.",
+          message:
+            "Routes are locale-prefixed: build the path with localePath() instead of a literal path.",
         },
       ],
     },

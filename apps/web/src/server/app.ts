@@ -95,7 +95,9 @@ function sendText(res: ServerResponse, status: number, text: string): void {
  * Builds the production request handler. Static assets are loaded and
  * pre-compressed once at startup; every request is served from memory.
  */
-export function createApp(opts: AppOptions): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+export function createApp(
+  opts: AppOptions
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const assets = loadStaticAssets(opts.distDir);
   const indexTemplate = readFileSync(path.join(opts.distDir, "index.html"), "utf8");
 

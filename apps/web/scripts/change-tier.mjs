@@ -115,10 +115,7 @@ function selfTest() {
     classify(repoRules, ["apps/web/src/server/bff.ts"])[0] === "T2",
     "owned server code is T2"
   );
-  assert(
-    classify(repoRules, ["apps/web/src/pages/HomePage.tsx"])[0] === "T1",
-    "page is T1"
-  );
+  assert(classify(repoRules, ["apps/web/src/pages/HomePage.tsx"])[0] === "T1", "page is T1");
   assert(classify(repoRules, ["README.md"])[0] === "T0", "README is not owned");
   assert(classify(repoRules, ["AGENTS.md"])[0] === "T2", "rule files are owned");
   console.log("self-test ok");

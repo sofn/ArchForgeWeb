@@ -86,12 +86,7 @@ export function buildClearAuthCookies(secure: boolean): string[] {
 /** Validates that a redirect target is strictly same-origin with no control characters or backslashes. */
 export function safeRedirectTarget(raw: string | null | undefined, origin: string): string | null {
   if (!raw) return null;
-  if (
-    !raw.startsWith("/") ||
-    raw.startsWith("//") ||
-    raw.includes("\\") ||
-    hasControlChar(raw)
-  ) {
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || hasControlChar(raw)) {
     return null;
   }
   try {
