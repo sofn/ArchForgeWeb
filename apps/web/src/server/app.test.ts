@@ -9,6 +9,9 @@ import { createApp } from "@/server/app";
 const INDEX_HTML = `<!doctype html>
 <html lang="en">
   <head>
+    <!--head:start-->
+    <title>ArchForgeWeb</title>
+    <!--head:end-->
     <script nonce="__CSP_NONCE__">window.__theme = true;</script>
   </head>
   <body>
@@ -130,5 +133,43 @@ describe("production request handler", () => {
     expect(html).toContain(`<html lang="zh"`);
     expect(html).toContain(`nonce="${nonce}"`);
     expect(html).not.toContain("__CSP_NONCE__");
+  });
+
+  it("wires resolved statuses and article head HTML into served pages", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/web/articles/wiring-ok") {
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            data: { title: "Wired $& Title", summary: "Summary", slug: "wiring-ok" },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: 404 }), { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const unknown = createMockReqRes({ url: "/en/no-such-page" });
+      await app(unknown.req, unknown.res);
+      expect(unknown.getStatus()).toBe(404);
+      expect(unknown.getText()).toContain('name="robots" content="noindex"');
+
+      const missing = createMockReqRes({ url: "/en/articles/wiring-missing" });
+      await app(missing.req, missing.res);
+      expect(missing.getStatus()).toBe(404);
+      expect(missing.getText()).toContain('name="robots" content="noindex"');
+
+      const found = createMockReqRes({ url: "/en/articles/wiring-ok" });
+      await app(found.req, found.res);
+      expect(found.getStatus()).toBe(200);
+      const html = found.getText();
+      expect(html).toContain("<title>Wired $&amp; Title — ArchForgeWeb</title>");
+      expect((html.match(/<div id="root">/g) ?? []).length).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

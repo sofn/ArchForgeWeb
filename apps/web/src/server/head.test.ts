@@ -3,7 +3,6 @@ import { buildSitemap, resolvePageHead, type ArticleLookup } from "./head";
 import { stampIndexHtml } from "./security";
 
 const site = "https://www.example.com";
-const ip = "203.0.113.5";
 
 function lookup(value: Awaited<ReturnType<ArticleLookup>>): ArticleLookup {
   return async () => value;
@@ -11,7 +10,7 @@ function lookup(value: Awaited<ReturnType<ArticleLookup>>): ArticleLookup {
 
 describe("resolvePageHead", () => {
   it("returns 404 with noindex for an unknown path", async () => {
-    const head = await resolvePageHead("/en/no-such-page", site, ip, lookup(undefined));
+    const head = await resolvePageHead("/en/no-such-page", site, lookup(undefined));
     expect(head.status).toBe(404);
     expect(head.html).toContain("<title>ArchForgeWeb — Modern Community &amp; Workspace</title>");
     expect(head.html).toContain('name="robots" content="noindex"');
@@ -19,14 +18,14 @@ describe("resolvePageHead", () => {
 
   it("returns 200 with noindex for private and auth pages", async () => {
     for (const path of ["/en/profile", "/zh/login", "/en/register", "/en/forgot-password"]) {
-      const head = await resolvePageHead(path, site, ip, lookup(undefined));
+      const head = await resolvePageHead(path, site, lookup(undefined));
       expect(head.status).toBe(200);
       expect(head.html).toContain('name="robots" content="noindex"');
     }
   });
 
   it("emits localized title, canonical and hreflang for home and article lists", async () => {
-    const home = await resolvePageHead("/zh", site, ip, lookup(undefined));
+    const home = await resolvePageHead("/zh", site, lookup(undefined));
     expect(home.status).toBe(200);
     expect(home.html).toContain("<title>ArchForgeWeb — 首页</title>");
     expect(home.html).toContain('<link rel="canonical" href="https://www.example.com/zh" />');
@@ -35,7 +34,7 @@ describe("resolvePageHead", () => {
     );
     expect(home.html).toContain('hreflang="x-default"');
 
-    const list = await resolvePageHead("/en/articles", site, ip, lookup(undefined));
+    const list = await resolvePageHead("/en/articles", site, lookup(undefined));
     expect(list.status).toBe(200);
     expect(list.html).toContain("<title>Articles — ArchForgeWeb</title>");
     expect(list.html).toContain(
@@ -47,7 +46,6 @@ describe("resolvePageHead", () => {
     const head = await resolvePageHead(
       "/zh/articles/hello",
       site,
-      ip,
       lookup({
         title: "Hello <b>World</b>",
         summary: "A summary",
@@ -72,18 +70,18 @@ describe("resolvePageHead", () => {
   });
 
   it("returns 404 when the backend says the article does not exist", async () => {
-    const head = await resolvePageHead("/en/articles/nope", site, ip, lookup(null));
+    const head = await resolvePageHead("/en/articles/nope", site, lookup(null));
     expect(head.status).toBe(404);
     expect(head.html).toContain('name="robots" content="noindex"');
   });
 
   it("falls back to the default head when the article lookup is unavailable", async () => {
-    const head = await resolvePageHead("/en/articles/nope", site, ip, lookup(undefined));
+    const head = await resolvePageHead("/en/articles/nope", site, lookup(undefined));
     expect(head.status).toBe(200);
     expect(head.html).toContain("ArchForgeWeb");
     expect(head.html).not.toContain('content="noindex"');
 
-    const throwing = await resolvePageHead("/en/articles/nope", site, ip, async () => {
+    const throwing = await resolvePageHead("/en/articles/nope", site, async () => {
       throw new Error("backend down");
     });
     expect(throwing.status).toBe(200);
@@ -129,5 +127,16 @@ describe("stampIndexHtml head handling", () => {
     expect(html).toContain("<title>New</title>");
     expect(html).not.toContain("<title>Old</title>");
     expect(html).toContain('<script nonce="abc" type="application/ld+json">');
+  });
+
+  it("inserts dollar sequences in head HTML literally", () => {
+    const template =
+      '<html lang="en"><head><!--head:start--><title>Old</title><!--head:end--></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>';
+    const title = "The $& trick and $$ savings $' $\" $<name>";
+    const html = stampIndexHtml(template, "abc", "en", `<title>${title}</title>`);
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).not.toContain("<title>Old</title>");
+    expect((html.match(/<div id="root">/g) ?? []).length).toBe(1);
+    expect((html.match(/<html/g) ?? []).length).toBe(1);
   });
 });

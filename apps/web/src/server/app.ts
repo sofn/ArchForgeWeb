@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { DEFAULT_LOCALE, isKnownPath, isPublicPath, localeFromPath } from "../lib/routes.js";
-import { articleLookup, handleBffRequest, publicSiteOrigin, resolveClientIp } from "./bff.js";
+import { articleLookup, handleBffRequest, publicSiteOrigin } from "./bff.js";
 import { resolvePageHead } from "./head.js";
 import {
   AUTH_COOKIE_TOKEN,
@@ -172,12 +172,7 @@ export function createApp(
         }
       }
 
-      const head = await resolvePageHead(
-        pathname,
-        publicSiteOrigin(origin),
-        resolveClientIp(req),
-        articleLookup(req)
-      );
+      const head = await resolvePageHead(pathname, publicSiteOrigin(origin), articleLookup(req));
       const html = stampIndexHtml(indexTemplate, nonce, locale, head.html);
       applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
       res.setHeader("Content-Type", "text/html; charset=utf-8");

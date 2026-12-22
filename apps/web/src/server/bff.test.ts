@@ -6,7 +6,12 @@ import {
   resetRateLimitBucketsForTest,
 } from "@/lib/http/rate-limit";
 import { resolveSafeTokenHeaderName } from "@/lib/http/shared";
-import { articleLookup, handleBffRequest, resolveClientIp } from "@/server/bff";
+import {
+  articleLookup,
+  handleBffRequest,
+  resetSitemapCacheForTest,
+  resolveClientIp,
+} from "@/server/bff";
 import { buildCsp, isSameOriginMutation, safeRedirectTarget } from "@/server/security";
 import { createMockReqRes } from "@/test/mock-http";
 
@@ -129,6 +134,7 @@ describe("Node BFF route handler", () => {
 
   beforeEach(() => {
     resetRateLimitBucketsForTest();
+    resetSitemapCacheForTest();
     delete process.env.TRUSTED_PROXY_HOPS;
     delete process.env.SITE_URL;
   });
@@ -529,6 +535,7 @@ describe("article head lookup and sitemap caching", () => {
 
   beforeEach(() => {
     resetRateLimitBucketsForTest();
+    resetSitemapCacheForTest();
     delete process.env.TRUSTED_PROXY_HOPS;
     delete process.env.SITE_URL;
   });
@@ -660,6 +667,15 @@ describe("article head lookup and sitemap caching", () => {
     expect(cached.getText()).toBe(xml);
     expect(calls).toBe(2);
 
+    process.env.SITE_URL = "https://sitemap-other.example";
+    const otherSite = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(otherSite.req, otherSite.res, { isProd: false });
+    expect(otherSite.getText()).toContain(
+      "<loc>https://sitemap-other.example/en/articles/post-0</loc>"
+    );
+    expect(calls).toBe(2);
+
+    resetSitemapCacheForTest();
     process.env.SITE_URL = "https://sitemap-fail.example";
     globalThis.fetch = vi.fn(async () => {
       throw new TypeError("down");
@@ -669,5 +685,23 @@ describe("article head lookup and sitemap caching", () => {
     expect(fallback.getStatus()).toBe(200);
     expect(fallback.getText()).toContain("<loc>https://sitemap-fail.example/en</loc>");
     expect(fallback.getText()).not.toContain("/articles/post-0");
+  });
+
+  it("caches the sitemap article list across Host headers when SITE_URL is unset", async () => {
+    let calls = 0;
+    globalThis.fetch = vi.fn(async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ code: 0, data: { list: [{ slug: "shared-post" }] } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    for (const host of ["one.example", "two.example", "three.example"]) {
+      const ctx = createMockReqRes({ url: "/sitemap.xml", headers: { host } });
+      await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+      expect(ctx.getText()).toContain(`<loc>http://${host}/en/articles/shared-post</loc>`);
+    }
+    expect(calls).toBe(1);
   });
 });

@@ -5,7 +5,7 @@ import { normalizeProxyPath } from "../lib/http/proxy-path.js";
 import { rateLimit } from "../lib/http/rate-limit.js";
 import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "../lib/http/shared.js";
 import { DEFAULT_LOCALE } from "../lib/routes.js";
-import { buildSitemap, type ArticleLookup, type ArticleMeta } from "./head.js";
+import { renderSitemap, type ArticleLookup, type ArticleMeta } from "./head.js";
 import {
   AUTH_COOKIE_REFRESH,
   AUTH_COOKIE_TOKEN,
@@ -277,7 +277,12 @@ export function articleLookup(req: IncomingMessage): ArticleLookup {
 
 const SITEMAP_PAGE_SIZE = 100;
 const SITEMAP_TTL_MS = 10 * 60_000;
-let sitemapCache: { site: string; xml: string; expiresAt: number } | null = null;
+let sitemapCache: { slugs: string[]; expiresAt: number } | null = null;
+
+/** Test hook: drops the cached sitemap article list. */
+export function resetSitemapCacheForTest(): void {
+  sitemapCache = null;
+}
 
 async function loadSitemapPage(
   req: IncomingMessage,
@@ -294,6 +299,20 @@ async function loadSitemapPage(
   };
   if (json.code !== 0) throw new Error("sitemap upstream error");
   return json.data?.list ?? [];
+}
+
+async function loadSitemapSlugs(req: IncomingMessage): Promise<string[]> {
+  const slugs: string[] = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const list = await loadSitemapPage(req, page);
+    if (!Array.isArray(list) || list.length === 0) break;
+    for (const item of list) {
+      const slug = item?.slug;
+      if (slug) slugs.push(slug);
+    }
+    if (list.length < SITEMAP_PAGE_SIZE) break;
+  }
+  return slugs;
 }
 
 function escapeXml(value: string): string {
@@ -358,20 +377,19 @@ export async function handleBffRequest(
 
   if (method === "GET" && pathname === "/sitemap.xml") {
     applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp: API_STRICT_CSP });
-    let xml: string;
-    if (sitemapCache && sitemapCache.site === site && sitemapCache.expiresAt > Date.now()) {
-      xml = sitemapCache.xml;
-    } else {
+    let slugs: string[] | null =
+      sitemapCache && sitemapCache.expiresAt > Date.now() ? sitemapCache.slugs : null;
+    if (slugs === null) {
       try {
-        xml = await buildSitemap(site, (page) => loadSitemapPage(req, page), SITEMAP_PAGE_SIZE);
-        sitemapCache = { site, xml, expiresAt: Date.now() + SITEMAP_TTL_MS };
+        slugs = await loadSitemapSlugs(req);
+        sitemapCache = { slugs, expiresAt: Date.now() + SITEMAP_TTL_MS };
       } catch {
-        xml = await buildSitemap(site, async () => [], SITEMAP_PAGE_SIZE);
+        slugs = [];
       }
     }
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
-    res.end(xml);
+    res.end(renderSitemap(site, slugs));
     return true;
   }
 

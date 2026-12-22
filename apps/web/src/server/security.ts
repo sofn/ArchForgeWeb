@@ -162,7 +162,7 @@ export function stampIndexHtml(
   if (headHtml !== undefined) {
     stamped = stamped.replace(
       /<!--head:start-->[\s\S]*?<!--head:end-->/,
-      `<!--head:start-->
+      () => `<!--head:start-->
     ${headHtml}
     <!--head:end-->`
     );

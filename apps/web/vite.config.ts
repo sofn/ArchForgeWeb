@@ -7,12 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { DEFAULT_LOCALE, isKnownPath, isPublicPath, localeFromPath } from "./src/lib/routes.ts";
-import {
-  articleLookup,
-  handleBffRequest,
-  publicSiteOrigin,
-  resolveClientIp,
-} from "./src/server/bff.ts";
+import { articleLookup, handleBffRequest, publicSiteOrigin } from "./src/server/bff.ts";
 import { resolvePageHead } from "./src/server/head.ts";
 import {
   AUTH_COOKIE_TOKEN,
@@ -79,7 +74,6 @@ function archforgeBffDevPlugin(): Plugin {
             const head = await resolvePageHead(
               pathname,
               publicSiteOrigin(expectedRequestOrigin(req.headers)),
-              resolveClientIp(req),
               articleLookup(req)
             );
             const template = await readFile(path.join(root, "index.html"), "utf8");
