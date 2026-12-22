@@ -18,6 +18,7 @@ RUN pnpm build
 FROM base AS runner
 WORKDIR /app/apps/web
 ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
 # Non-root runtime: node user ships with node:22-alpine (uid 1000).
 COPY --from=builder --chown=node:node /app/apps/web/package.json ./package.json
 COPY --from=builder --chown=node:node /app/apps/web/dist ./dist

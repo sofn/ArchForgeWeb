@@ -108,6 +108,15 @@ jobs:
           body=$(curl -fsS http://127.0.0.1:3210/healthz)
           [ "$body" = "ok" ] || { echo "::error::/healthz returned '$body'"; exit 1; }
 
+          health=""
+          for i in $(seq 1 30); do
+            health=$(docker inspect -f '{{.State.Health.Status}}' web)
+            [ "$health" = "healthy" ] && break
+            [ "$health" = "unhealthy" ] && break
+            sleep 2
+          done
+          [ "$health" = "healthy" ] || { echo "::error::container health is '$health'"; exit 1; }
+
           headers=$(curl -fsS -D - -o /dev/null http://127.0.0.1:3210/en)
           echo "$headers" | grep -i '^content-security-policy:.*nonce-' >/dev/null \
             || { echo "::error::/en is missing the nonce CSP header"; exit 1; }
