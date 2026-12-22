@@ -22,6 +22,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { useArticles, useMetrics, useNotices, useOperationLogs } from "@/lib/query/hooks";
+import { siteMeta } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { queryKeys } from "@/lib/query/keys";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -34,6 +36,7 @@ function getGreetingKey(): "greeting_morning" | "greeting_afternoon" | "greeting
 
 export default function HomePage() {
   const { locale, t, localePath } = useI18n();
+  useDocumentTitle(siteMeta(locale, "home").title);
   const queryClient = useQueryClient();
   const authenticated = useAuthStore((s) => s.authenticated);
   const user = useAuthStore((s) => s.user);

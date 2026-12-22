@@ -6,12 +6,19 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { DEFAULT_LOCALE, isPublicPath, localeFromPath } from "./src/lib/routes.ts";
-import { handleBffRequest } from "./src/server/bff.ts";
+import { DEFAULT_LOCALE, isKnownPath, isPublicPath, localeFromPath } from "./src/lib/routes.ts";
+import {
+  articleLookup,
+  handleBffRequest,
+  publicSiteOrigin,
+  resolveClientIp,
+} from "./src/server/bff.ts";
+import { resolvePageHead } from "./src/server/head.ts";
 import {
   AUTH_COOKIE_TOKEN,
   applyBaseSecurityHeaders,
   buildCsp,
+  expectedRequestOrigin,
   headerString,
   parseCookies,
   stampIndexHtml,
@@ -59,7 +66,7 @@ function archforgeBffDevPlugin(): Plugin {
 
             applyBaseSecurityHeaders(res, { isProd: false, csp });
 
-            if (!isPublicPath(pathname)) {
+            if (isKnownPath(pathname) && !isPublicPath(pathname)) {
               const cookies = parseCookies(headerString(req.headers.cookie));
               if (!cookies[AUTH_COOKIE_TOKEN]) {
                 res.statusCode = 307;
@@ -69,12 +76,18 @@ function archforgeBffDevPlugin(): Plugin {
               }
             }
 
+            const head = await resolvePageHead(
+              pathname,
+              publicSiteOrigin(expectedRequestOrigin(req.headers)),
+              resolveClientIp(req),
+              articleLookup(req)
+            );
             const template = await readFile(path.join(root, "index.html"), "utf8");
             const html = await server.transformIndexHtml(rawUrl, template);
-            res.statusCode = 200;
+            res.statusCode = head.status;
             res.setHeader("Content-Type", "text/html; charset=utf-8");
             res.setHeader("Cache-Control", "no-store");
-            res.end(stampIndexHtml(html, nonce, locale));
+            res.end(stampIndexHtml(html, nonce, locale, head.html));
             return;
           }
 

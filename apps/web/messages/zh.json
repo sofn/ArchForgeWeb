@@ -1,10 +1,4 @@
 {
-  "metadata": {
-    "title": "ArchForgeWeb — 现代社区与工作台",
-    "description": "基于 ArchForge 后端构建的现代化 C 端门户与内容创作平台。",
-    "homeTitle": "ArchForgeWeb — 首页",
-    "homeDescription": "一览平台脉搏：实时指标、系统通知、个人操作日志与精选社区文章。"
-  },
   "nav": {
     "home": "首页",
     "articles": "文章",

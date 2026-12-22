@@ -12,6 +12,8 @@ import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { isAllowedImageUrl } from "@/lib/image";
 import { useArticle } from "@/lib/query/hooks";
+import { SITE_NAME } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 
 function estimateReadingMinutes(content: string): number {
   const words = content.trim().split(/\s+/).length;
@@ -26,6 +28,7 @@ export default function ArticleDetailPage() {
   const [progress, setProgress] = useState(0);
 
   const articleQuery = useArticle(slug);
+  useDocumentTitle(articleQuery.data ? `${articleQuery.data.title} — ${SITE_NAME}` : undefined);
 
   useEffect(() => {
     const onScroll = () => {

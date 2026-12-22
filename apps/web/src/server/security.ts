@@ -157,9 +157,22 @@ export function buildCsp(nonce: string, isDev: boolean): string {
  * production server and the Vite dev plugin so both emit the same nonce that
  * is also present in the CSP response header.
  */
-export function stampIndexHtml(html: string, nonce: string, locale: string): string {
-  return html
-    .replace(/__CSP_NONCE__/g, nonce)
+export function stampIndexHtml(
+  html: string,
+  nonce: string,
+  locale: string,
+  headHtml?: string
+): string {
+  let stamped = html.replace(/__CSP_NONCE__/g, nonce);
+  if (headHtml !== undefined) {
+    stamped = stamped.replace(
+      /<!--head:start-->[\s\S]*?<!--head:end-->/,
+      `<!--head:start-->
+    ${headHtml}
+    <!--head:end-->`
+    );
+  }
+  return stamped
     .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
     .replace(/<script(?![^>]*\bnonce=)/g, `<script nonce="${nonce}"`);
 }

@@ -3,8 +3,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
-import { DEFAULT_LOCALE, isPublicPath, localeFromPath } from "../lib/routes.js";
-import { handleBffRequest } from "./bff.js";
+import { DEFAULT_LOCALE, isKnownPath, isPublicPath, localeFromPath } from "../lib/routes.js";
+import { articleLookup, handleBffRequest, publicSiteOrigin, resolveClientIp } from "./bff.js";
+import { resolvePageHead } from "./head.js";
 import {
   AUTH_COOKIE_TOKEN,
   applyBaseSecurityHeaders,
@@ -156,11 +157,11 @@ export function createApp(opts: AppOptions): (req: IncomingMessage, res: ServerR
 
       const nonce = randomBytes(16).toString("base64");
       const csp = buildCsp(nonce, !opts.isProd);
+      const locale = localeFromPath(pathname);
 
-      if (!isPublicPath(pathname)) {
+      if (isKnownPath(pathname) && !isPublicPath(pathname)) {
         const cookies = parseCookies(headerString(req.headers.cookie));
         if (!cookies[AUTH_COOKIE_TOKEN]) {
-          const locale = localeFromPath(pathname);
           applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
           res.statusCode = 307;
           res.setHeader("Location", `/${locale}/login?from=${encodeURIComponent(pathname)}`);
@@ -169,12 +170,17 @@ export function createApp(opts: AppOptions): (req: IncomingMessage, res: ServerR
         }
       }
 
-      const locale = localeFromPath(pathname);
-      const html = stampIndexHtml(indexTemplate, nonce, locale);
+      const head = await resolvePageHead(
+        pathname,
+        publicSiteOrigin(origin),
+        resolveClientIp(req),
+        articleLookup(req)
+      );
+      const html = stampIndexHtml(indexTemplate, nonce, locale, head.html);
       applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      res.statusCode = 200;
+      res.statusCode = head.status;
       res.end(html);
     } catch (err) {
       console.error("[archforge-web] unhandled server error:", err);

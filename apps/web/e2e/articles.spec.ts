@@ -75,6 +75,7 @@ test.describe("articles", () => {
     await firstCard.click();
     await expect(page).toHaveURL(/\/en\/articles\/hello-archforge/);
     await expect(page.getByRole("heading", { name: "Hello ArchForge" }).first()).toBeVisible();
+    await expect(page).toHaveTitle("Hello ArchForge — ArchForgeWeb");
     if (title) {
       await expect(page.getByText(title.trim()).first()).toBeVisible();
     }

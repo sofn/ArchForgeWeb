@@ -6,7 +6,7 @@ import {
   resetRateLimitBucketsForTest,
 } from "@/lib/http/rate-limit";
 import { resolveSafeTokenHeaderName } from "@/lib/http/shared";
-import { handleBffRequest, resolveClientIp } from "@/server/bff";
+import { articleLookup, handleBffRequest, resolveClientIp } from "@/server/bff";
 import { buildCsp, isSameOriginMutation, safeRedirectTarget } from "@/server/security";
 import { createMockReqRes } from "@/test/mock-http";
 
@@ -516,5 +516,154 @@ describe("BFF auth and proxy success paths", () => {
     await handleBffRequest(ctx.req, ctx.res, { isProd: false });
     expect(ctx.getStatus()).toBe(200);
     expect(ctx.getText()).toContain("<rss version=\"2.0\">");
+  });
+});
+
+describe("article head lookup and sitemap caching", () => {
+  const originalFetch = globalThis.fetch;
+  const previousSiteUrl = process.env.SITE_URL;
+
+  beforeEach(() => {
+    resetRateLimitBucketsForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+    if (previousSiteUrl === undefined) delete process.env.SITE_URL;
+    else process.env.SITE_URL = previousSiteUrl;
+  });
+
+  it("maps article fields and caches both found and missing articles", async () => {
+    let calls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      calls += 1;
+      const url = String(input);
+      if (url.endsWith("/web/articles/hello")) {
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            data: {
+              title: "Hello",
+              summary: "Summary",
+              slug: "hello",
+              publishTime: "2026-12-01T10:00:00",
+              coverImageUrl: "https://cdn.example/cover.png",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: 404 }), { status: 404 });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({ url: "/en/articles/hello", remoteAddress: "203.0.113.30" });
+    const lookup = articleLookup(ctx.req);
+    const first = await lookup("hello");
+    expect(first).toMatchObject({
+      title: "Hello",
+      summary: "Summary",
+      slug: "hello",
+      publishTime: "2026-12-01T10:00:00",
+      coverImageUrl: "https://cdn.example/cover.png",
+    });
+    const second = await lookup("hello");
+    expect(second).toEqual(first);
+    expect(calls).toBe(1);
+
+    const missing = await lookup("missing-slug");
+    expect(missing).toBeNull();
+    const missingAgain = await lookup("missing-slug");
+    expect(missingAgain).toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  it("handles backend failures and unusual envelopes without caching them", async () => {
+    const ctx = createMockReqRes({ url: "/en/articles/x", remoteAddress: "203.0.113.31" });
+    const lookup = articleLookup(ctx.req);
+
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    expect(await lookup("unreachable")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 0 }), { status: 500 });
+    }) as typeof fetch;
+    expect(await lookup("error-500")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 500, message: "boom" }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("error-code")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 404 }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("code-404")).toBeNull();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 0, data: null }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("data-null")).toBeNull();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response("not json", { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("bad-json")).toBeUndefined();
+  });
+
+  it("caps uncached article lookups per client per minute", async () => {
+    const ctx = createMockReqRes({ url: "/en/articles/rl", remoteAddress: "203.0.113.32" });
+    const lookup = articleLookup(ctx.req);
+    const fetchMock = vi.fn(async () => new Response("nope", { status: 500 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    for (let i = 0; i < 70; i += 1) {
+      await lookup(`rate-limited-${i}`);
+    }
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(60);
+  });
+
+  it("builds and caches the sitemap, falling back to static links on failure", async () => {
+    process.env.SITE_URL = "https://sitemap.example";
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({ slug: `post-${i}` }));
+    let calls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      calls += 1;
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get("currentPage"));
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: { list: page === 1 ? firstPage : [{ slug: "post-100" }] },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({ url: "/sitemap.xml", remoteAddress: "203.0.113.33" });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    const xml = ctx.getText();
+    expect(xml).toContain("<loc>https://sitemap.example/en/articles/post-0</loc>");
+    expect(xml).toContain("<loc>https://sitemap.example/zh/articles/post-100</loc>");
+    expect(calls).toBe(2);
+
+    const cached = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(cached.req, cached.res, { isProd: false });
+    expect(cached.getText()).toBe(xml);
+    expect(calls).toBe(2);
+
+    process.env.SITE_URL = "https://sitemap-fail.example";
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("down");
+    }) as typeof fetch;
+    const fallback = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(fallback.req, fallback.res, { isProd: false });
+    expect(fallback.getStatus()).toBe(200);
+    expect(fallback.getText()).toContain("<loc>https://sitemap-fail.example/en</loc>");
+    expect(fallback.getText()).not.toContain("/articles/post-0");
   });
 });

@@ -14,12 +14,15 @@ import type { WebArticleSummary } from "@/lib/api";
 import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { useArticles, useCategories } from "@/lib/query/hooks";
+import { siteMeta } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { usePreferencesStore } from "@/stores/preferencesStore";
 
 const PAGE_SIZE = 12;
 
 export default function ArticlesPage() {
   const { locale, t, localePath } = useI18n();
+  useDocumentTitle(siteMeta(locale, "articles").title);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const categoryIdRaw = searchParams.get("categoryId");

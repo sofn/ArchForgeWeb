@@ -5,6 +5,7 @@ import { normalizeProxyPath } from "../lib/http/proxy-path.js";
 import { rateLimit } from "../lib/http/rate-limit.js";
 import { API_BASE, buildAuthHeader, resolveSafeTokenHeaderName } from "../lib/http/shared.js";
 import { DEFAULT_LOCALE } from "../lib/routes.js";
+import { buildSitemap, type ArticleLookup, type ArticleMeta } from "./head.js";
 import {
   AUTH_COOKIE_REFRESH,
   AUTH_COOKIE_TOKEN,
@@ -183,9 +184,119 @@ async function refreshOnce(
   return pending;
 }
 
-function publicSiteOrigin(fallback: string): string {
+export function publicSiteOrigin(fallback: string): string {
   const configured = process.env.SITE_URL?.trim();
   return configured ? configured.replace(/\/+$/, "") : fallback;
+}
+
+interface CachedArticleHead {
+  value: ArticleMeta | null;
+  expiresAt: number;
+}
+
+const ARTICLE_HEAD_TTL_MS = 60_000;
+const ARTICLE_HEAD_CACHE_LIMIT = 500;
+const ARTICLE_LOOKUP_LIMIT = 60;
+const articleHeadCache = new Map<string, CachedArticleHead>();
+
+function readArticleCache(slug: string): ArticleMeta | null | undefined {
+  const entry = articleHeadCache.get(slug);
+  if (!entry) return undefined;
+  if (entry.expiresAt <= Date.now()) {
+    articleHeadCache.delete(slug);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function writeArticleCache(slug: string, value: ArticleMeta | null): void {
+  if (articleHeadCache.has(slug)) articleHeadCache.delete(slug);
+  articleHeadCache.set(slug, { value, expiresAt: Date.now() + ARTICLE_HEAD_TTL_MS });
+  while (articleHeadCache.size > ARTICLE_HEAD_CACHE_LIMIT) {
+    const oldest = articleHeadCache.keys().next().value;
+    if (oldest === undefined) break;
+    articleHeadCache.delete(oldest);
+  }
+}
+
+async function fetchArticleMeta(
+  req: IncomingMessage,
+  slug: string
+): Promise<ArticleMeta | null | undefined> {
+  const cached = readArticleCache(slug);
+  if (cached !== undefined) return cached;
+  if (!rateLimit(`article-head:${resolveClientIp(req)}`, ARTICLE_LOOKUP_LIMIT, RATE_WINDOW_MS)) {
+    return undefined;
+  }
+  try {
+    const upstream = await upstreamFetch(
+      req,
+      `${API_BASE}/web/articles/${encodeURIComponent(slug)}`
+    );
+    if (upstream.status === 404) {
+      writeArticleCache(slug, null);
+      return null;
+    }
+    if (!upstream.ok) return undefined;
+    const json = (await upstream.json().catch(() => null)) as {
+      code?: number;
+      data?: {
+        title?: unknown;
+        summary?: unknown;
+        slug?: unknown;
+        publishTime?: unknown;
+        coverImageUrl?: unknown;
+      } | null;
+    } | null;
+    if (!json || typeof json !== "object") return undefined;
+    if (json.code === 404) {
+      writeArticleCache(slug, null);
+      return null;
+    }
+    if (json.code !== 0) return undefined;
+    const data = json.data;
+    if (!data) {
+      writeArticleCache(slug, null);
+      return null;
+    }
+    const meta: ArticleMeta = {
+      title: typeof data.title === "string" ? data.title : "",
+      summary: typeof data.summary === "string" ? data.summary : "",
+      slug: typeof data.slug === "string" ? data.slug : slug,
+      ...(typeof data.publishTime === "string" ? { publishTime: data.publishTime } : {}),
+      ...(typeof data.coverImageUrl === "string" ? { coverImageUrl: data.coverImageUrl } : {}),
+    };
+    writeArticleCache(slug, meta);
+    return meta;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Binds the cached, rate-limited article lookup to one request. */
+export function articleLookup(req: IncomingMessage): ArticleLookup {
+  return (slug: string) => fetchArticleMeta(req, slug);
+}
+
+const SITEMAP_PAGE_SIZE = 100;
+const SITEMAP_TTL_MS = 10 * 60_000;
+let sitemapCache: { site: string; xml: string; expiresAt: number } | null = null;
+
+async function loadSitemapPage(
+  req: IncomingMessage,
+  page: number
+): Promise<Array<{ slug?: string }>> {
+  const upstream = await upstreamFetch(
+    req,
+    `${API_BASE}/web/articles?currentPage=${page}&pageSize=${SITEMAP_PAGE_SIZE}`
+  );
+  if (!upstream.ok) throw new Error(`sitemap upstream status ${upstream.status}`);
+  const json = (await upstream.json()) as {
+    code?: number;
+    data?: { list?: Array<{ slug?: string }> } | null;
+  };
+  if (json.code !== 0) throw new Error("sitemap upstream error");
+  return json.data?.list ?? [];
 }
 
 function escapeXml(value: string): string {
@@ -250,10 +361,17 @@ export async function handleBffRequest(
 
   if (method === "GET" && pathname === "/sitemap.xml") {
     applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp: API_STRICT_CSP });
-    const urls = [`${site}/en`, `${site}/zh`, `${site}/en/articles`, `${site}/zh/articles`];
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-      .map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`)
-      .join("\n")}\n</urlset>`;
+    let xml: string;
+    if (sitemapCache && sitemapCache.site === site && sitemapCache.expiresAt > Date.now()) {
+      xml = sitemapCache.xml;
+    } else {
+      try {
+        xml = await buildSitemap(site, (page) => loadSitemapPage(req, page), SITEMAP_PAGE_SIZE);
+        sitemapCache = { site, xml, expiresAt: Date.now() + SITEMAP_TTL_MS };
+      } catch {
+        xml = await buildSitemap(site, async () => [], SITEMAP_PAGE_SIZE);
+      }
+    }
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.end(xml);
