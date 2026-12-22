@@ -1,23 +1,12 @@
 import "./src/server/load-env.ts";
-import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { DEFAULT_LOCALE, isKnownPath, isPublicPath, localeFromPath } from "./src/lib/routes.ts";
-import { articleLookup, handleBffRequest, publicSiteOrigin } from "./src/server/bff.ts";
-import { resolvePageHead } from "./src/server/head.ts";
-import {
-  AUTH_COOKIE_TOKEN,
-  applyBaseSecurityHeaders,
-  buildCsp,
-  expectedRequestOrigin,
-  headerString,
-  parseCookies,
-  stampIndexHtml,
-} from "./src/server/security.ts";
+import { handlePageRequest } from "./src/server/app.ts";
+import { handleBffRequest } from "./src/server/bff.ts";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,18 +21,11 @@ function archforgeBffDevPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         try {
-          const handled = await handleBffRequest(req, res, { isProd: false });
-          if (handled) return;
-
           const rawUrl = req.url ?? "/";
           const pathname = rawUrl.split("?")[0] ?? "/";
 
-          if (pathname === "/") {
-            res.statusCode = 307;
-            res.setHeader("Location", `/${DEFAULT_LOCALE}`);
-            res.end();
-            return;
-          }
+          const handled = await handleBffRequest(req, res, { isProd: false });
+          if (handled) return;
 
           // Skip Vite internal modules / static files
           const isPageRequest =
@@ -55,33 +37,13 @@ function archforgeBffDevPlugin(): Plugin {
             !/\.[a-z0-9]+$/i.test(pathname);
 
           if (isPageRequest) {
-            const nonce = randomBytes(16).toString("base64");
-            const csp = buildCsp(nonce, true);
-            const locale = localeFromPath(pathname);
-
-            applyBaseSecurityHeaders(res, { isProd: false, csp });
-
-            if (isKnownPath(pathname) && !isPublicPath(pathname)) {
-              const cookies = parseCookies(headerString(req.headers.cookie));
-              if (!cookies[AUTH_COOKIE_TOKEN]) {
-                res.statusCode = 307;
-                res.setHeader("Location", `/${locale}/login?from=${encodeURIComponent(pathname)}`);
-                res.end();
-                return;
-              }
-            }
-
-            const head = await resolvePageHead(
-              pathname,
-              publicSiteOrigin(expectedRequestOrigin(req.headers)),
-              articleLookup(req)
-            );
-            const template = await readFile(path.join(root, "index.html"), "utf8");
-            const html = await server.transformIndexHtml(rawUrl, template);
-            res.statusCode = head.status;
-            res.setHeader("Content-Type", "text/html; charset=utf-8");
-            res.setHeader("Cache-Control", "no-store");
-            res.end(stampIndexHtml(html, nonce, locale, head.html));
+            await handlePageRequest(req, res, {
+              isProd: false,
+              template: async () => {
+                const template = await readFile(path.join(root, "index.html"), "utf8");
+                return server.transformIndexHtml(rawUrl, template);
+              },
+            });
             return;
           }
 

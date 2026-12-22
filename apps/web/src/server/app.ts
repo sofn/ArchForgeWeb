@@ -91,6 +91,59 @@ function sendText(res: ServerResponse, status: number, text: string): void {
   res.end(text);
 }
 
+export interface PageRequestOptions {
+  isProd: boolean;
+  template: string | (() => Promise<string>);
+}
+
+/**
+ * Handles a non-API page request: root redirect, private-page guard, head
+ * resolution and SPA shell rendering. Shared by the production server and the
+ * Vite dev plugin so both behave identically.
+ */
+export async function handlePageRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  opts: PageRequestOptions
+): Promise<void> {
+  const origin = expectedRequestOrigin(req.headers);
+  const url = new URL(req.url ?? "/", origin);
+  const pathname = url.pathname;
+
+  if (pathname === "/") {
+    const acceptLang = headerString(req.headers["accept-language"]) ?? "";
+    const preferred = acceptLang.toLowerCase().startsWith("zh") ? "zh" : DEFAULT_LOCALE;
+    res.statusCode = 307;
+    res.setHeader("Location", `/${preferred}`);
+    res.end();
+    return;
+  }
+
+  const nonce = randomBytes(16).toString("base64");
+  const csp = buildCsp(nonce, !opts.isProd);
+  const locale = localeFromPath(pathname);
+
+  if (isKnownPath(pathname) && !isPublicPath(pathname)) {
+    const cookies = parseCookies(headerString(req.headers.cookie));
+    if (!cookies[AUTH_COOKIE_TOKEN]) {
+      applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
+      res.statusCode = 307;
+      res.setHeader("Location", `/${locale}/login?from=${encodeURIComponent(pathname)}`);
+      res.end();
+      return;
+    }
+  }
+
+  const head = await resolvePageHead(pathname, publicSiteOrigin(origin), articleLookup(req));
+  const template = typeof opts.template === "function" ? await opts.template() : opts.template;
+  const html = stampIndexHtml(template, nonce, locale, head.html);
+  applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.statusCode = head.status;
+  res.end(html);
+}
+
 /**
  * Builds the production request handler. Static assets are loaded and
  * pre-compressed once at startup; every request is served from memory.
@@ -107,14 +160,6 @@ export function createApp(
       const origin = expectedRequestOrigin(req.headers);
       const url = new URL(req.url ?? "/", origin);
       const pathname = url.pathname;
-
-      if ((method === "GET" || method === "HEAD") && pathname === "/healthz") {
-        res.statusCode = 200;
-        res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        res.setHeader("Cache-Control", "no-store");
-        res.end(method === "HEAD" ? undefined : "ok");
-        return;
-      }
 
       const handled = await handleBffRequest(req, res, { isProd: opts.isProd });
       if (handled) return;
@@ -142,43 +187,13 @@ export function createApp(
         return;
       }
 
-      if (pathname === "/") {
-        const acceptLang = headerString(req.headers["accept-language"]) ?? "";
-        const preferred = acceptLang.toLowerCase().startsWith("zh") ? "zh" : DEFAULT_LOCALE;
-        res.statusCode = 307;
-        res.setHeader("Location", `/${preferred}`);
-        res.end();
-        return;
-      }
-
       if (pathname.startsWith("/assets/") || path.extname(pathname) !== "") {
         applyBaseSecurityHeaders(res, { isProd: opts.isProd });
         sendText(res, 404, "Not found");
         return;
       }
 
-      const nonce = randomBytes(16).toString("base64");
-      const csp = buildCsp(nonce, !opts.isProd);
-      const locale = localeFromPath(pathname);
-
-      if (isKnownPath(pathname) && !isPublicPath(pathname)) {
-        const cookies = parseCookies(headerString(req.headers.cookie));
-        if (!cookies[AUTH_COOKIE_TOKEN]) {
-          applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
-          res.statusCode = 307;
-          res.setHeader("Location", `/${locale}/login?from=${encodeURIComponent(pathname)}`);
-          res.end();
-          return;
-        }
-      }
-
-      const head = await resolvePageHead(pathname, publicSiteOrigin(origin), articleLookup(req));
-      const html = stampIndexHtml(indexTemplate, nonce, locale, head.html);
-      applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp });
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store");
-      res.statusCode = head.status;
-      res.end(html);
+      await handlePageRequest(req, res, { isProd: opts.isProd, template: indexTemplate });
     } catch (err) {
       console.error("[archforge-web] unhandled server error:", err);
       if (!res.headersSent) {

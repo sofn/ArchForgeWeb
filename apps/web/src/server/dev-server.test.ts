@@ -25,6 +25,21 @@ afterAll(async () => {
 });
 
 describe("vite dev server", () => {
+  it("answers /healthz like the production server", async () => {
+    const response = await fetch(`${baseUrl}/healthz`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ok");
+  });
+
+  it("redirects / to the locale preferred by Accept-Language", async () => {
+    const response = await fetch(`${baseUrl}/`, {
+      headers: { "accept-language": "zh-CN,zh;q=0.9" },
+      redirect: "manual",
+    });
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/zh");
+  });
+
   it("serves the page with the same nonce as its CSP header", async () => {
     const response = await fetch(`${baseUrl}/en`);
     expect(response.status).toBe(200);

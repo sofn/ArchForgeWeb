@@ -343,6 +343,19 @@ export async function handleBffRequest(
   res: ServerResponse,
   opts: BffOptions
 ): Promise<boolean> {
+  const origin = expectedRequestOrigin(req.headers);
+  const url = new URL(req.url ?? "/", origin);
+  const pathname = url.pathname;
+  const method = (req.method ?? "GET").toUpperCase();
+
+  if ((method === "GET" || method === "HEAD") && pathname === "/healthz") {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(method === "HEAD" ? undefined : "ok");
+    return true;
+  }
+
   const ua = headerString(req.headers["user-agent"]) ?? "";
   if (AI_TRAINING_BOT_PATTERN.test(ua)) {
     res.statusCode = 403;
@@ -351,10 +364,6 @@ export async function handleBffRequest(
     return true;
   }
 
-  const origin = expectedRequestOrigin(req.headers);
-  const url = new URL(req.url ?? "/", origin);
-  const pathname = url.pathname;
-  const method = (req.method ?? "GET").toUpperCase();
   const isSecureCookie = opts.isProd && origin.startsWith("https://");
   const site = publicSiteOrigin(origin);
 
