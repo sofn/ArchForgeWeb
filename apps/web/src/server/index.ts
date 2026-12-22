@@ -12,7 +12,9 @@ const IS_PROD = process.env.NODE_ENV !== "development";
 const SHUTDOWN_GRACE_MS = 10_000;
 
 const app = createApp({ distDir: DIST_DIR, isProd: IS_PROD });
-const server = createServer(app);
+const server = createServer((req, res) => {
+  void app(req, res);
+});
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
