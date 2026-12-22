@@ -152,6 +152,18 @@ export function buildCsp(nonce: string, isDev: boolean): string {
   ].join("; ");
 }
 
+/**
+ * Stamps the SPA shell with the per-request nonce and locale. Shared by the
+ * production server and the Vite dev plugin so both emit the same nonce that
+ * is also present in the CSP response header.
+ */
+export function stampIndexHtml(html: string, nonce: string, locale: string): string {
+  return html
+    .replace(/__CSP_NONCE__/g, nonce)
+    .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
+    .replace(/<script(?![^>]*\bnonce=)/g, `<script nonce="${nonce}"`);
+}
+
 export function applyBaseSecurityHeaders(
   res: ServerResponse,
   opts: { isProd: boolean; csp?: string }

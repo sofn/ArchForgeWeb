@@ -12,6 +12,7 @@ import {
   expectedRequestOrigin,
   headerString,
   parseCookies,
+  stampIndexHtml,
 } from "./security.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -102,9 +103,7 @@ const server = createServer(async (req, res) => {
 
     // SPA HTML response with per-request CSP nonce and locale lang attribute
     const locale = localeFromPath(pathname);
-    const html = INDEX_HTML_TEMPLATE.replace(/__CSP_NONCE__/g, nonce)
-      .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
-      .replace(/<script(?![^>]*\bnonce=)/g, `<script nonce="${nonce}"`);
+    const html = stampIndexHtml(INDEX_HTML_TEMPLATE, nonce, locale);
 
     applyBaseSecurityHeaders(res, { isProd: IS_PROD, csp });
     res.setHeader("Content-Type", "text/html; charset=utf-8");

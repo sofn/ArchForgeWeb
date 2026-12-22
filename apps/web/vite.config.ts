@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
@@ -12,6 +13,7 @@ import {
   buildCsp,
   headerString,
   parseCookies,
+  stampIndexHtml,
 } from "./src/server/security.ts";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -21,8 +23,6 @@ const root = path.dirname(fileURLToPath(import.meta.url));
  * into Vite's dev server so `pnpm dev` and `pnpm start` behave identically.
  */
 function archforgeBffDevPlugin(): Plugin {
-  const nonceByReq = new WeakMap<object, { nonce: string; locale: string }>();
-
   return {
     name: "archforge-bff-dev",
     apply: "serve",
@@ -56,10 +56,11 @@ function archforgeBffDevPlugin(): Plugin {
             const csp = buildCsp(nonce, true);
             const locale = localeFromPath(pathname);
 
+            applyBaseSecurityHeaders(res, { isProd: false, csp });
+
             if (!isPublicPath(pathname)) {
               const cookies = parseCookies(headerString(req.headers.cookie));
               if (!cookies[AUTH_COOKIE_TOKEN]) {
-                applyBaseSecurityHeaders(res, { isProd: false, csp });
                 res.statusCode = 307;
                 res.setHeader("Location", `/${locale}/login?from=${encodeURIComponent(pathname)}`);
                 res.end();
@@ -67,8 +68,13 @@ function archforgeBffDevPlugin(): Plugin {
               }
             }
 
-            nonceByReq.set(req, { nonce, locale });
-            applyBaseSecurityHeaders(res, { isProd: false, csp });
+            const template = await readFile(path.join(root, "index.html"), "utf8");
+            const html = await server.transformIndexHtml(rawUrl, template);
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store");
+            res.end(stampIndexHtml(html, nonce, locale));
+            return;
           }
 
           next();
@@ -76,19 +82,6 @@ function archforgeBffDevPlugin(): Plugin {
           next(err);
         }
       });
-    },
-    transformIndexHtml(html, ctx) {
-      const meta = ctx.originalUrl && ctx.server ? undefined : undefined;
-      void meta;
-      const reqMeta = (ctx as { req?: object }).req
-        ? nonceByReq.get((ctx as { req?: object }).req!)
-        : undefined;
-      const nonce = reqMeta?.nonce ?? randomBytes(16).toString("base64");
-      const locale = reqMeta?.locale ?? DEFAULT_LOCALE;
-      return html
-        .replace(/__CSP_NONCE__/g, nonce)
-        .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
-        .replace(/<script(?![^>]*\bnonce=)/g, `<script nonce="${nonce}"`);
     },
   };
 }
