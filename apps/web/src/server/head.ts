@@ -193,22 +193,3 @@ export function renderSitemap(site: string, slugs: string[]): string {
     .map((url) => `  <url><loc>${escapeXml(url)}</loc></url>`)
     .join("\n")}\n</urlset>`;
 }
-
-/** Builds the sitemap XML, walking at most 50 backend pages. */
-export async function buildSitemap(
-  site: string,
-  listPage: (page: number) => Promise<Array<{ slug?: string }>>,
-  pageSize = 100
-): Promise<string> {
-  const slugs: string[] = [];
-  for (let page = 1; page <= 50; page += 1) {
-    const list = await listPage(page);
-    if (!Array.isArray(list) || list.length === 0) break;
-    for (const item of list) {
-      const slug = item?.slug;
-      if (slug) slugs.push(slug);
-    }
-    if (list.length < pageSize) break;
-  }
-  return renderSitemap(site, slugs);
-}

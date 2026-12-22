@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSitemap, resolvePageHead, type ArticleLookup } from "./head";
+import { resolvePageHead, type ArticleLookup } from "./head";
 import { stampIndexHtml } from "./security";
 
 const site = "https://www.example.com";
@@ -85,36 +85,6 @@ describe("resolvePageHead", () => {
       throw new Error("backend down");
     });
     expect(throwing.status).toBe(200);
-  });
-});
-
-describe("buildSitemap", () => {
-  it("lists static pages and every article in both locales", async () => {
-    const xml = await buildSitemap(
-      site,
-      async () => [{ slug: "hello" }, { slug: "second post" }],
-      100
-    );
-    expect(xml).toContain("<loc>https://www.example.com/en</loc>");
-    expect(xml).toContain("<loc>https://www.example.com/zh/articles</loc>");
-    expect(xml).toContain("<loc>https://www.example.com/en/articles/hello</loc>");
-    expect(xml).toContain("<loc>https://www.example.com/zh/articles/hello</loc>");
-    expect(xml).toContain("<loc>https://www.example.com/en/articles/second%20post</loc>");
-    expect((xml.match(/<loc>/g) ?? []).length).toBe(8);
-  });
-
-  it("walks additional pages until a short page", async () => {
-    const pages: number[] = [];
-    const xml = await buildSitemap(
-      site,
-      async (page) => {
-        pages.push(page);
-        return page === 1 ? [{ slug: "a" }, { slug: "b" }] : [];
-      },
-      2
-    );
-    expect(pages).toEqual([1, 2]);
-    expect((xml.match(/<loc>/g) ?? []).length).toBe(8);
   });
 });
 
