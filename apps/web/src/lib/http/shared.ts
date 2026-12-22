@@ -10,7 +10,6 @@ function readApiBase(): string {
   return (
     procEnv?.API_BASE_URL ||
     procEnv?.VITE_API_BASE_URL ||
-    procEnv?.NEXT_PUBLIC_API_BASE_URL ||
     metaEnv?.VITE_API_BASE_URL ||
     "http://localhost:8081"
   );

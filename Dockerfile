@@ -25,3 +25,5 @@ COPY --from=builder --chown=node:node /app/apps/web/dist-server ./dist-server
 USER node
 EXPOSE 3000
 CMD ["node", "dist-server/server/index.js"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget -q -O - http://127.0.0.1:3000/healthz || exit 1

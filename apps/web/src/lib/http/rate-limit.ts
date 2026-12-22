@@ -39,44 +39,10 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return true;
 }
 
-/**
- * Extracts client IP for rate-limit buckets without trusting client-spoofed left-most
- * `X-Forwarded-For` entries.
- *
- * Set `TRUSTED_PROXY_HOPS` (e.g. `1` behind a single reverse proxy) to select the hop
- * appended by the edge proxy from the right; defaults to `x-real-ip` or the rightmost
- * `x-forwarded-for` entry when `TRUSTED_PROXY_HOPS` is unset.
- */
-export function clientIp(request: Request): string {
-  const trustedHops = Math.max(0, Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "0", 10) || 0);
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) {
-    const hops = fwd
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (hops.length > 0) {
-      const idx = trustedHops > 0 ? Math.max(0, hops.length - trustedHops) : hops.length - 1;
-      return hops[idx] ?? "local";
-    }
-  }
-  return request.headers.get("x-real-ip")?.trim() || "local";
-}
-
 export function resetRateLimitBucketsForTest(): void {
   buckets.clear();
 }
 
 export function getRateLimitBucketCountForTest(): number {
   return buckets.size;
-}
-
-export function tooManyRequests(retryAfterSeconds: number): Response {
-  return new Response(JSON.stringify({ code: 429, message: "Too many requests" }), {
-    status: 429,
-    headers: {
-      "Content-Type": "application/json",
-      "Retry-After": String(retryAfterSeconds),
-    },
-  });
 }

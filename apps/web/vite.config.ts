@@ -1,3 +1,4 @@
+import "./src/server/load-env.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";

@@ -1,8 +1,11 @@
 node_modules
 apps/web/node_modules
-.next
+dist
+dist-server
 .turbo
 .git
+.env*
+!.env.example
 *.log
 playwright-report
 test-results

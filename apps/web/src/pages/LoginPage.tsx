@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -10,12 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
 import { useLoginMutation } from "@/lib/query/hooks";
+import { safeInternalPath } from "@/lib/routes";
 import { loginSchema, type LoginValues } from "@/lib/validation/auth";
 import { useAuthStore } from "@/stores/authStore";
 
 export default function LoginPage() {
   const { t, localePath } = useI18n("login");
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const loginMutation = useLoginMutation();
 
@@ -36,7 +38,8 @@ export default function LoginPage() {
     try {
       const user = await loginMutation.mutateAsync(values);
       setSession(user);
-      void navigate(localePath("/"), { replace: true });
+      const target = safeInternalPath(searchParams.get("from"));
+      void navigate(target ?? localePath("/"), { replace: true });
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }

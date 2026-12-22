@@ -14,8 +14,9 @@ import { API_BASE, fetchWithTimeout, parseErrorResponse, unwrap } from "./shared
  * storage, no refresh queue, no localStorage — nothing for XSS to steal.
  *
  * IMPORTANT: the relative baseUrl makes this module browser-only by design.
- * Server Components must use `@/lib/http/server` (absolute API_BASE) — a
- * relative Request throws in Node, which is the guardrail.
+ * Server code (src/server/**) calls the backend through its own upstreamFetch
+ * with an absolute API_BASE — a relative Request throws in Node, which is the
+ * guardrail.
  */
 
 export const API_PROXY_BASE = "/api/proxy";
@@ -34,15 +35,15 @@ export function hasSessionCookie(): boolean {
 
 /**
  * Transport: timeout + same-origin cookies. 401 means the proxy already tried
- * one refresh — the session is dead; surface it to the app (AuthProvider
- * clears state and redirects) instead of retrying here.
+ * one refresh — the session is dead; surface it to the app (SessionSync /
+ * the auth store clears state and redirects) instead of retrying here.
  */
 const authFetch: typeof fetch = async (input, init) => {
   const res = await fetchWithTimeout(input, { ...init, credentials: "same-origin" });
   if (!res.ok) {
     if (res.status === 401) {
       authExpiredHandler?.();
-      throw new ApiError("请先登录", 401);
+      throw new ApiError("Unauthorized", 401);
     }
     throw await parseErrorResponse(res);
   }

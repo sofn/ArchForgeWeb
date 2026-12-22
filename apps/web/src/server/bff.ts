@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AI_TRAINING_BOT_PATTERN, AI_TRAINING_BOTS } from "../lib/bots.js";
 import { normalizeProxyPath } from "../lib/http/proxy-path.js";
@@ -36,20 +36,60 @@ function tokenDigest(refreshToken: string): string {
   return createHash("sha256").update(refreshToken).digest("hex");
 }
 
-function resolveClientIp(req: IncomingMessage): string {
+/**
+ * Resolves the client address used for rate-limit buckets. With the default
+ * TRUSTED_PROXY_HOPS=0 only the socket address is trusted; X-Forwarded-For is
+ * client-writable and ignored until a proxy hop is explicitly declared.
+ */
+export function resolveClientIp(req: IncomingMessage): string {
+  const socketIp = req.socket?.remoteAddress || "local";
   const trustedHops = Math.max(0, Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "0", 10) || 0);
-  const fwd = headerString(req.headers["x-forwarded-for"]);
-  if (fwd) {
-    const hops = fwd
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (hops.length > 0) {
-      const idx = trustedHops > 0 ? Math.max(0, hops.length - trustedHops) : hops.length - 1;
-      return hops[idx] ?? "local";
-    }
+  if (trustedHops === 0) return socketIp;
+  const hops = (headerString(req.headers["x-forwarded-for"]) ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return hops[hops.length - trustedHops] ?? socketIp;
+}
+
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
+
+function upstreamTimeoutMs(): number {
+  const parsed = Number.parseInt(process.env.UPSTREAM_TIMEOUT_MS ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 1000 ? parsed : DEFAULT_UPSTREAM_TIMEOUT_MS;
+}
+
+/**
+ * The only path to the backend: attaches the visitor address, never follows
+ * redirects, and bounds every call with a timeout. Logs method and path only
+ * (never query strings or bodies).
+ */
+export async function upstreamFetch(
+  req: IncomingMessage,
+  target: string | URL,
+  init: RequestInit = {}
+): Promise<Response> {
+  const pathname = new URL(String(target)).pathname;
+  try {
+    return await fetch(target, {
+      ...init,
+      headers: {
+        ...((init.headers as Record<string, string> | undefined) ?? {}),
+        "X-Forwarded-For": resolveClientIp(req),
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(upstreamTimeoutMs()),
+    });
+  } catch (err) {
+    const method = (init.method ?? "GET").toUpperCase();
+    const reason = err instanceof Error ? err.message : String(err);
+    console.error(`[archforge-web] upstream ${method} ${pathname} failed: ${reason}`);
+    throw err;
   }
-  return headerString(req.headers["x-real-ip"])?.trim() || req.socket?.remoteAddress || "local";
+}
+
+function upstreamFailureStatus(err: unknown): number {
+  return err instanceof Error && err.name === "TimeoutError" ? 504 : 502;
 }
 
 function sendJson(
@@ -81,13 +121,18 @@ function sendRedirect(
   res.end();
 }
 
-async function readBody(req: IncomingMessage): Promise<Buffer> {
+const AUTH_BODY_BYTES = 64 * 1024;
+
+async function readBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES
+): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
-    if (total > MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       throw new Error("PAYLOAD_TOO_LARGE");
     }
     chunks.push(buf);
@@ -96,15 +141,15 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
 }
 
 async function performRefresh(
+  req: IncomingMessage,
   refreshToken: string,
   fallbackTokenName: string
 ): Promise<TokenBundle | null> {
   try {
-    const res = await fetch(`${API_BASE}/web/refresh-token`, {
+    const res = await upstreamFetch(req, `${API_BASE}/web/refresh-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
-      redirect: "manual",
     });
     if (!res.ok) return null;
     const json = (await res.json().catch(() => null)) as {
@@ -123,13 +168,14 @@ async function performRefresh(
 }
 
 async function refreshOnce(
+  req: IncomingMessage,
   refreshToken: string,
   fallbackTokenName: string
 ): Promise<TokenBundle | null> {
   const key = tokenDigest(refreshToken);
   let pending = refreshInFlightByToken.get(key);
   if (!pending) {
-    pending = performRefresh(refreshToken, fallbackTokenName).finally(() => {
+    pending = performRefresh(req, refreshToken, fallbackTokenName).finally(() => {
       refreshInFlightByToken.delete(key);
     });
     refreshInFlightByToken.set(key, pending);
@@ -137,11 +183,9 @@ async function refreshOnce(
   return pending;
 }
 
-function constantTimeMatch(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+function publicSiteOrigin(fallback: string): string {
+  const configured = process.env.SITE_URL?.trim();
+  return configured ? configured.replace(/\/+$/, "") : fallback;
 }
 
 function escapeXml(value: string): string {
@@ -162,7 +206,7 @@ export interface BffOptions {
 }
 
 /**
- * Handles all server-owned routes (`/api/auth/*`, `/api/proxy/*`, `/api/revalidate`,
+ * Handles all server-owned routes (`/api/auth/*`, `/api/proxy/*`,
  * `/robots.txt`, `/sitemap.xml`, `/rss.xml`) plus the AI training bot fence.
  *
  * Returns `true` when the request was fully handled, `false` to pass through to Vite/static SPA.
@@ -185,6 +229,7 @@ export async function handleBffRequest(
   const pathname = url.pathname;
   const method = (req.method ?? "GET").toUpperCase();
   const isSecureCookie = opts.isProd && origin.startsWith("https://");
+  const site = publicSiteOrigin(origin);
 
   // SEO text/XML surfaces
   if (method === "GET" && pathname === "/robots.txt") {
@@ -195,7 +240,7 @@ export async function handleBffRequest(
       "Disallow: /api/",
       ...AI_TRAINING_BOTS.flatMap((bot) => ["", `User-agent: ${bot}`, "Disallow: /"]),
       "",
-      `Sitemap: ${origin}/sitemap.xml`,
+      `Sitemap: ${site}/sitemap.xml`,
     ];
     res.statusCode = 200;
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -205,7 +250,7 @@ export async function handleBffRequest(
 
   if (method === "GET" && pathname === "/sitemap.xml") {
     applyBaseSecurityHeaders(res, { isProd: opts.isProd, csp: API_STRICT_CSP });
-    const urls = [`${origin}/en`, `${origin}/zh`, `${origin}/en/articles`, `${origin}/zh/articles`];
+    const urls = [`${site}/en`, `${site}/zh`, `${site}/en/articles`, `${site}/zh/articles`];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
       .map((u) => `  <url><loc>${escapeXml(u)}</loc></url>`)
       .join("\n")}\n</urlset>`;
@@ -220,7 +265,7 @@ export async function handleBffRequest(
     const locale = url.searchParams.get("locale") === "zh" ? "zh" : "en";
     let itemsXml = "";
     try {
-      const upstream = await fetch(`${API_BASE}/web/articles?currentPage=1&pageSize=20`);
+      const upstream = await upstreamFetch(req, `${API_BASE}/web/articles?currentPage=1&pageSize=20`);
       if (upstream.ok) {
         const json = (await upstream.json()) as {
           code?: number;
@@ -233,7 +278,7 @@ export async function handleBffRequest(
           .map(
             (a) =>
               `    <item>\n      <title>${escapeXml(a.title ?? "")}</title>\n      <link>${escapeXml(
-                `${origin}/${locale}/articles/${encodeURIComponent(a.slug ?? "")}`
+                `${site}/${locale}/articles/${encodeURIComponent(a.slug ?? "")}`
               )}</link>\n      <description><![CDATA[${escapeCdata(a.summary ?? "")}]]></description>\n    </item>`
           )
           .join("\n");
@@ -241,7 +286,7 @@ export async function handleBffRequest(
     } catch {
       // Return empty feed if backend unreachable
     }
-    const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>ArchForgeWeb</title>\n    <link>${escapeXml(origin)}</link>\n    <description>Latest articles from ArchForgeWeb</description>\n${itemsXml}\n  </channel>\n</rss>`;
+    const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>ArchForgeWeb</title>\n    <link>${escapeXml(site)}</link>\n    <description>Latest articles from ArchForgeWeb</description>\n${itemsXml}\n  </channel>\n</rss>`;
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
     res.end(rss);
@@ -266,12 +311,16 @@ export async function handleBffRequest(
     }
     let body: { username?: string; password?: string };
     try {
-      body = JSON.parse((await readBody(req)).toString("utf8")) as {
+      body = JSON.parse((await readBody(req, AUTH_BODY_BYTES)).toString("utf8")) as {
         username?: string;
         password?: string;
       };
-    } catch {
-      sendJson(res, 400, { code: 400, message: "Invalid JSON body" });
+    } catch (err) {
+      if (err instanceof Error && err.message === "PAYLOAD_TOO_LARGE") {
+        sendJson(res, 413, { code: 413, message: "Payload too large" });
+      } else {
+        sendJson(res, 400, { code: 400, message: "Invalid JSON body" });
+      }
       return true;
     }
     if (!body.username || !body.password) {
@@ -279,11 +328,10 @@ export async function handleBffRequest(
       return true;
     }
     try {
-      const upstream = await fetch(`${API_BASE}/web/login`, {
+      const upstream = await upstreamFetch(req, `${API_BASE}/web/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: body.username, password: body.password }),
-        redirect: "manual",
       });
       const json = (await upstream.json().catch(() => null)) as {
         code?: number;
@@ -320,8 +368,11 @@ export async function handleBffRequest(
         }
       );
       return true;
-    } catch {
-      sendJson(res, 502, { code: 502, message: "Backend unreachable" });
+    } catch (err) {
+      sendJson(res, upstreamFailureStatus(err), {
+        code: upstreamFailureStatus(err),
+        message: upstreamFailureStatus(err) === 504 ? "Backend timeout" : "Backend unreachable",
+      });
       return true;
     }
   }
@@ -338,17 +389,23 @@ export async function handleBffRequest(
     }
     let body: Record<string, unknown>;
     try {
-      body = JSON.parse((await readBody(req)).toString("utf8")) as Record<string, unknown>;
-    } catch {
-      sendJson(res, 400, { code: 400, message: "Invalid JSON body" });
+      body = JSON.parse((await readBody(req, AUTH_BODY_BYTES)).toString("utf8")) as Record<
+        string,
+        unknown
+      >;
+    } catch (err) {
+      if (err instanceof Error && err.message === "PAYLOAD_TOO_LARGE") {
+        sendJson(res, 413, { code: 413, message: "Payload too large" });
+      } else {
+        sendJson(res, 400, { code: 400, message: "Invalid JSON body" });
+      }
       return true;
     }
     try {
-      const upstream = await fetch(`${API_BASE}/web/register`, {
+      const upstream = await upstreamFetch(req, `${API_BASE}/web/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        redirect: "manual",
       });
       const json = (await upstream.json().catch(() => null)) as {
         code?: number;
@@ -385,8 +442,11 @@ export async function handleBffRequest(
         }
       );
       return true;
-    } catch {
-      sendJson(res, 502, { code: 502, message: "Backend unreachable" });
+    } catch (err) {
+      sendJson(res, upstreamFailureStatus(err), {
+        code: upstreamFailureStatus(err),
+        message: upstreamFailureStatus(err) === 504 ? "Backend timeout" : "Backend unreachable",
+      });
       return true;
     }
   }
@@ -404,14 +464,13 @@ export async function handleBffRequest(
       const refreshToken = cookies[AUTH_COOKIE_REFRESH];
       if (token || refreshToken) {
         try {
-          await fetch(`${API_BASE}/web/logout`, {
+          await upstreamFetch(req, `${API_BASE}/web/logout`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               ...(token ? { [tokenName]: buildAuthHeader(token, tokenName) } : {}),
             },
             body: JSON.stringify(refreshToken ? { refreshToken } : {}),
-            redirect: "manual",
           });
         } catch {
           // Best-effort backend revocation
@@ -459,6 +518,7 @@ export async function handleBffRequest(
       return true;
     }
     const rotated = await refreshOnce(
+      req,
       refreshToken,
       resolveSafeTokenHeaderName(cookies[AUTH_COOKIE_TOKEN_NAME])
     );
@@ -475,21 +535,6 @@ export async function handleBffRequest(
         buildClearAuthCookies(isSecureCookie)
       );
     }
-    return true;
-  }
-
-  // Webhook: POST /api/revalidate (header-only + constant-time compare)
-  if (pathname === "/api/revalidate" && method === "POST") {
-    const expected = process.env.REVALIDATE_SECRET;
-    const authHeader = headerString(req.headers.authorization);
-    const bearerMatch = authHeader ? /^Bearer\s+(.+)$/i.exec(authHeader.trim()) : null;
-    const provided =
-      bearerMatch?.[1]?.trim() || headerString(req.headers["x-revalidate-secret"])?.trim() || null;
-    if (!expected || !provided || !constantTimeMatch(provided, expected)) {
-      sendJson(res, 401, { error: "unauthorized" });
-      return true;
-    }
-    sendJson(res, 200, { revalidated: true, now: Date.now() });
     return true;
   }
 
@@ -538,27 +583,25 @@ export async function handleBffRequest(
     }
 
     try {
-      let upstream = await fetch(targetUrl, {
+      let upstream = await upstreamFetch(req, targetUrl, {
         method,
         headers,
         body: bodyBytes ? Buffer.from(bodyBytes) : undefined,
-        redirect: "manual",
       });
       let rotated: TokenBundle | null = null;
 
       if (upstream.status === 401 && token) {
         const refreshToken = cookies[AUTH_COOKIE_REFRESH];
         if (refreshToken) {
-          rotated = await refreshOnce(refreshToken, tokenName);
+          rotated = await refreshOnce(req, refreshToken, tokenName);
           if (rotated) {
             const nextHeader = resolveSafeTokenHeaderName(rotated.tokenName || tokenName);
             delete headers[tokenName];
             headers[nextHeader] = buildAuthHeader(rotated.accessToken, nextHeader);
-            upstream = await fetch(targetUrl, {
+            upstream = await upstreamFetch(req, targetUrl, {
               method,
               headers,
               body: bodyBytes ? Buffer.from(bodyBytes) : undefined,
-              redirect: "manual",
             });
           }
         }
@@ -573,8 +616,11 @@ export async function handleBffRequest(
       const responseBuffer = Buffer.from(await upstream.arrayBuffer());
       res.end(responseBuffer);
       return true;
-    } catch {
-      sendJson(res, 502, { code: 502, message: "Backend unreachable" });
+    } catch (err) {
+      sendJson(res, upstreamFailureStatus(err), {
+        code: upstreamFailureStatus(err),
+        message: upstreamFailureStatus(err) === 504 ? "Backend timeout" : "Backend unreachable",
+      });
       return true;
     }
   }
