@@ -69,12 +69,11 @@ The Node BFF loads `apps/web/.env.local` then `.env` from the same directory; re
 ## Deployment
 
 ```bash
-docker build -t archforge-web .
+docker build -t archforge-web-ui .
 docker run -p 3000:3000 \
   -e API_BASE_URL=http://server-web:8081 \
   -e SITE_URL=https://www.example.com \
-  -e TRUSTED_PROXY_HOPS=1 \
-  archforge-web
+  archforge-web-ui
 ```
 
 The server listens on `PORT` (default 3000) and serves `/healthz` for liveness checks. When a

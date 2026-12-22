@@ -67,12 +67,11 @@ Node BFF 依次加载 `apps/web/.env.local` 与同目录下的 `.env`，真实�
 ## 部署
 
 ```bash
-docker build -t archforge-web .
+docker build -t archforge-web-ui .
 docker run -p 3000:3000 \
   -e API_BASE_URL=http://server-web:8081 \
   -e SITE_URL=https://www.example.com \
-  -e TRUSTED_PROXY_HOPS=1 \
-  archforge-web
+  archforge-web-ui
 ```
 
 服务器监听 `PORT`（默认 3000），并提供 `/healthz` 存活探针。前面有反向代理时必须设置
