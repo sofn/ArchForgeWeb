@@ -346,3 +346,175 @@ describe("Node BFF route handler", () => {
     expect(rss.getText()).not.toContain("evil.example");
   });
 });
+
+describe("BFF auth and proxy success paths", () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    resetRateLimitBucketsForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("exchanges a successful login for HttpOnly cookies", async () => {
+    let forwarded: string | undefined;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      forwarded = ((init?.headers ?? {}) as Record<string, string>)["X-Forwarded-For"];
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: {
+            accessToken: "access-1",
+            tokenName: "Authorization",
+            refreshToken: "refresh-1",
+            userId: 7,
+            username: "alice",
+            nickname: "Alice",
+            avatar: "",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { "content-type": "application/json" },
+      remoteAddress: "203.0.113.20",
+      body: JSON.stringify({ username: "alice", password: "secret" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toMatchObject({ code: 0, data: { userId: 7, username: "alice" } });
+    const cookies = String(ctx.getHeader("set-cookie"));
+    expect(cookies).toContain("token=access-1");
+    expect(cookies).toContain("HttpOnly");
+    expect(cookies).toContain("refreshToken=refresh-1");
+    expect(forwarded).toBe("203.0.113.20");
+  });
+
+  it("exchanges a successful registration for HttpOnly cookies", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: {
+            accessToken: "access-2",
+            tokenName: "satoken",
+            refreshToken: "refresh-2",
+            userId: 8,
+            username: "bob",
+            nickname: "Bob",
+            avatar: "",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/register",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "bob@example.com", password: "Password1", code: "123456" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(String(ctx.getHeader("set-cookie"))).toContain("token=access-2");
+  });
+
+  it("forwards logout revocation and clears cookies", async () => {
+    let upstreamUrl = "";
+    let upstreamAuth = "";
+    let upstreamBody = "";
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      upstreamUrl = String(input);
+      upstreamAuth = ((init?.headers ?? {}) as Record<string, string>).Authorization ?? "";
+      upstreamBody = String(init?.body ?? "");
+      return new Response(JSON.stringify({ code: 0 }), { status: 200 });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/logout",
+      headers: { cookie: "token=tok; refreshToken=ref; tokenName=Authorization" },
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(upstreamUrl).toContain("/web/logout");
+    expect(upstreamAuth).toBe("Bearer tok");
+    expect(upstreamBody).toContain("ref");
+    expect(String(ctx.getHeader("set-cookie"))).toContain("Max-Age=0");
+  });
+
+  it("rotates cookies on GET /api/auth/refresh and redirects to the target", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: { accessToken: "new-token", refreshToken: "new-refresh", tokenName: "Authorization" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const success = createMockReqRes({
+      url: "/api/auth/refresh?redirect=%2Fen%2Fprofile",
+      headers: { cookie: "refreshToken=old-refresh" },
+    });
+    await handleBffRequest(success.req, success.res, { isProd: false });
+    expect(success.getStatus()).toBe(307);
+    expect(success.getHeader("location")).toBe("http://localhost:3000/en/profile");
+    expect(String(success.getHeader("set-cookie"))).toContain("token=new-token");
+
+    const missing = createMockReqRes({ url: "/api/auth/refresh" });
+    await handleBffRequest(missing.req, missing.res, { isProd: false });
+    expect(missing.getStatus()).toBe(307);
+    expect(String(missing.getHeader("set-cookie"))).toContain("Max-Age=0");
+  });
+
+  it("proxies a JSON mutation with its body and visitor address", async () => {
+    let receivedBody = "";
+    let receivedType = "";
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      receivedBody = Buffer.from(init?.body as Buffer).toString("utf8");
+      receivedType = ((init?.headers ?? {}) as Record<string, string>)["Content-Type"] ?? "";
+      return new Response(JSON.stringify({ code: 0, data: 99 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/proxy/web/articles",
+      headers: {
+        "content-type": "application/json",
+        cookie: "token=tok",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({ title: "Hello" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toEqual({ code: 0, data: 99 });
+    expect(receivedBody).toBe('{"title":"Hello"}');
+    expect(receivedType).toBe("application/json");
+  });
+
+  it("keeps the rss feed usable when the backend is unreachable", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const ctx = createMockReqRes({ url: "/rss.xml" });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getText()).toContain("<rss version=\"2.0\">");
+  });
+});

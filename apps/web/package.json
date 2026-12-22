@@ -15,11 +15,12 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "gen:api": "openapi-typescript ../../../ArchForge/spec/openapi.yaml -o src/types/schema.d.ts --properties-required-by-default",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
-    "size:check": "node scripts/check-bundle-size.mjs"
+    "size:check": "node scripts/check-bundle-size.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
@@ -58,7 +59,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.3.1",
-    "dotenv": "^16.4.7",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "^10.0.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
