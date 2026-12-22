@@ -12,7 +12,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "verify": "pnpm --filter @archforge/web verify"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.0.0",

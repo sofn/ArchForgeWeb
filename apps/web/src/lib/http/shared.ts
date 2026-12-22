@@ -10,7 +10,6 @@ function readApiBase(): string {
   return (
     procEnv?.API_BASE_URL ||
     procEnv?.VITE_API_BASE_URL ||
-    procEnv?.NEXT_PUBLIC_API_BASE_URL ||
     metaEnv?.VITE_API_BASE_URL ||
     "http://localhost:8081"
   );
@@ -57,7 +56,10 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
 }
 
 /** fetch with a default timeout, preserving any caller-provided AbortSignal. */
-export function fetchWithTimeout(input: string | URL | Request, init: RequestInit): Promise<Response> {
+export function fetchWithTimeout(
+  input: string | URL | Request,
+  init: RequestInit
+): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT);
 

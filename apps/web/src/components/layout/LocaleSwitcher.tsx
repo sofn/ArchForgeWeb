@@ -27,7 +27,7 @@ export function LocaleSwitcher() {
       size="sm"
       onClick={handleSwitch}
       aria-label={t("switch")}
-      className="h-9 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+      className="text-muted-foreground hover:text-foreground h-9 gap-1.5 px-2.5 text-xs font-medium"
     >
       <Globe className="h-3.5 w-3.5" />
       <span>{label}</span>

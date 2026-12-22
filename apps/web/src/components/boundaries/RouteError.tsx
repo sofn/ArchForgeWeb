@@ -15,13 +15,13 @@ export function RouteError() {
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <Card className="w-full max-w-md border-destructive/20">
+      <Card className="border-destructive/20 w-full max-w-md">
         <CardContent className="flex flex-col items-center p-8 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+          <div className="bg-destructive/10 text-destructive mb-4 flex h-12 w-12 items-center justify-center rounded-2xl">
             <AlertTriangle className="h-6 w-6" />
           </div>
           <h2 className="text-xl font-semibold">{t("title")}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+          <p className="text-muted-foreground mt-2 text-sm">{message}</p>
           <div className="mt-6 flex items-center gap-3">
             <Button variant="outline" onClick={() => window.location.reload()}>
               <RotateCcw className="h-4 w-4" />

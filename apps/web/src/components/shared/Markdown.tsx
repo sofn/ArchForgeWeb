@@ -35,9 +35,13 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         type="button"
         onClick={() => void handleCopy()}
         aria-label="Copy code"
-        className="absolute top-2.5 right-2.5 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-border bg-card/90 text-muted-foreground opacity-0 shadow-xs transition-opacity hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+        className="border-border bg-card/90 text-muted-foreground hover:text-foreground absolute top-2.5 right-2.5 z-10 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border opacity-0 shadow-xs transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? (
+          <Check className="h-3.5 w-3.5 text-emerald-500" />
+        ) : (
+          <Copy className="h-3.5 w-3.5" />
+        )}
       </button>
       <pre>{children}</pre>
     </div>
@@ -58,7 +62,7 @@ export function Markdown({ content }: { content: string }) {
               alt={alt ?? ""}
               loading="lazy"
               referrerPolicy="no-referrer"
-              className="rounded-xl border border-border/60"
+              className="border-border/60 rounded-xl border"
               {...rest}
             />
           ),

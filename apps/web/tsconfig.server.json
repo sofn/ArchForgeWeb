@@ -16,6 +16,7 @@
     "src/server/**/*.ts",
     "src/lib/bots.ts",
     "src/lib/routes.ts",
+    "src/lib/site-meta.ts",
     "src/lib/http/proxy-path.ts",
     "src/lib/http/rate-limit.ts",
     "src/lib/http/shared.ts",

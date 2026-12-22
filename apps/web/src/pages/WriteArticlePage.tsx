@@ -108,9 +108,13 @@ export default function WriteArticlePage() {
     try {
       const res = await uploadImage.mutateAsync(file);
       const current = getValues("content") || "";
-      setValue("content", `${current}${current.endsWith("\n") || !current ? "" : "\n"}![${res.name}](${res.url})\n`, {
-        shouldValidate: true,
-      });
+      setValue(
+        "content",
+        `${current}${current.endsWith("\n") || !current ? "" : "\n"}![${res.name}](${res.url})\n`,
+        {
+          shouldValidate: true,
+        }
+      );
       setFormError("");
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_insert"));
@@ -148,10 +152,10 @@ export default function WriteArticlePage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
+        <div className="border-border bg-card inline-flex items-center rounded-lg border p-0.5">
           {(
             [
               { id: "write", label: t("modeWrite"), icon: PenLine },
@@ -190,9 +194,7 @@ export default function WriteArticlePage() {
                   className="h-11 text-base font-medium"
                   {...register("title")}
                 />
-                {errors.title && (
-                  <p className="text-xs text-destructive">{t("error_required")}</p>
-                )}
+                {errors.title && <p className="text-destructive text-xs">{t("error_required")}</p>}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -217,7 +219,7 @@ export default function WriteArticlePage() {
                     )}
                   />
                   {errors.categoryId && (
-                    <p className="text-xs text-destructive">{t("error_required")}</p>
+                    <p className="text-destructive text-xs">{t("error_required")}</p>
                   )}
                 </div>
 
@@ -243,7 +245,7 @@ export default function WriteArticlePage() {
                 onChange={(e) => void handleCoverUpload(e)}
               />
               {coverPreview ? (
-                <div className="group relative aspect-[16/10] overflow-hidden rounded-xl border border-border bg-muted">
+                <div className="group border-border bg-muted relative aspect-[16/10] overflow-hidden rounded-xl border">
                   <img
                     src={coverPreview}
                     alt="Cover preview"
@@ -267,11 +269,11 @@ export default function WriteArticlePage() {
                 <button
                   type="button"
                   onClick={() => coverInputRef.current?.click()}
-                  className="flex aspect-[16/10] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/60"
+                  className="border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/60 flex aspect-[16/10] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-colors"
                 >
-                  <Upload className="h-5 w-5 text-muted-foreground" />
-                  <span className="text-xs font-medium text-foreground">{t("cover")}</span>
-                  <span className="text-[11px] text-muted-foreground">{t("coverHint")}</span>
+                  <Upload className="text-muted-foreground h-5 w-5" />
+                  <span className="text-foreground text-xs font-medium">{t("cover")}</span>
+                  <span className="text-muted-foreground text-[11px]">{t("coverHint")}</span>
                 </button>
               )}
             </div>
@@ -280,7 +282,7 @@ export default function WriteArticlePage() {
 
         {/* Markdown Editor + Live Preview */}
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/40 px-4 py-2">
+          <div className="border-border/80 bg-muted/40 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
             <div className="flex flex-wrap items-center gap-1">
               <Button
                 type="button"
@@ -362,14 +364,16 @@ export default function WriteArticlePage() {
               </Button>
             </div>
 
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="text-muted-foreground text-xs tabular-nums">
               {contentValue.length} chars
             </span>
           </div>
 
           <div
             className={`grid min-h-[420px] ${
-              editorLayout === "split" ? "grid-cols-1 divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0" : "grid-cols-1"
+              editorLayout === "split"
+                ? "grid-cols-1 divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+                : "grid-cols-1"
             }`}
           >
             {editorLayout !== "preview" && (
@@ -380,17 +384,17 @@ export default function WriteArticlePage() {
                   {...register("content")}
                 />
                 {errors.content && (
-                  <p className="mt-2 text-xs text-destructive">{t("error_required")}</p>
+                  <p className="text-destructive mt-2 text-xs">{t("error_required")}</p>
                 )}
               </div>
             )}
 
             {editorLayout !== "write" && (
-              <div className="max-h-[520px] overflow-y-auto bg-muted/15 p-6">
+              <div className="bg-muted/15 max-h-[520px] overflow-y-auto p-6">
                 {contentValue.trim() ? (
                   <Markdown content={contentValue} />
                 ) : (
-                  <p className="text-sm text-muted-foreground">{t("previewEmpty")}</p>
+                  <p className="text-muted-foreground text-sm">{t("previewEmpty")}</p>
                 )}
               </div>
             )}

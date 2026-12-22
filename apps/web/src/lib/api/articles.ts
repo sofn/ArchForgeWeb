@@ -1,4 +1,4 @@
-import { API_BASE, api, unwrap } from "@/lib/http/client";
+import { api, unwrap } from "@/lib/http/client";
 import type {
   FileUploadResponse,
   PageResult,
@@ -35,9 +35,7 @@ export async function getMyArticles(
 }
 
 export async function getArticle(slug: string): Promise<WebArticleDetail> {
-  return unwrap<WebArticleDetail>(
-    api.GET("/web/articles/{slug}", { params: { path: { slug } } })
-  );
+  return unwrap<WebArticleDetail>(api.GET("/web/articles/{slug}", { params: { path: { slug } } }));
 }
 
 export async function createArticle(data: WebArticleCreateRequest): Promise<number> {
@@ -51,8 +49,4 @@ export async function uploadImage(file: File): Promise<FileUploadResponse> {
   return unwrap<FileUploadResponse>(
     api.POST("/web/file/upload", { body: form as unknown as { file: string } })
   );
-}
-
-export function getFileUrl(fileId?: number | null): string {
-  return fileId ? `${API_BASE}/web/file/${fileId}` : "";
 }

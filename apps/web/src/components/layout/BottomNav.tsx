@@ -23,7 +23,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/90 backdrop-blur-xl md:hidden"
+      className="pb-safe border-border/80 bg-background/90 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-xl md:hidden"
     >
       <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2">
         {items.map(({ to, label, icon: Icon, end }) => (

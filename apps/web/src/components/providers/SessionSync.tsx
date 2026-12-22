@@ -52,9 +52,7 @@ export function SessionSync() {
 
   // Only treat an explicit 401 (after proxy single-flight refresh failed) as an expired session.
   const isUnauthorized =
-    authenticated &&
-    profileQuery.error instanceof ApiError &&
-    profileQuery.error.status === 401;
+    authenticated && profileQuery.error instanceof ApiError && profileQuery.error.status === 401;
 
   useEffect(() => {
     if (!isUnauthorized) return;
@@ -72,7 +70,9 @@ export function SessionSync() {
         return;
       }
       clearSession();
-      void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(
+        () => {}
+      );
       void navigate(localePath("/login"), { replace: true });
     });
     return () => setAuthExpiredHandler(null);

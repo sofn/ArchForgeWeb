@@ -8,6 +8,22 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/server/**", "src/lib/**", "src/stores/**"],
+      exclude: ["src/**/*.test.ts", "src/types/**"],
+      reporter: ["text"],
+      thresholds: {
+        lines: 72,
+        statements: 70,
+        branches: 66,
+        functions: 45,
+        "src/server/**": {
+          lines: 85,
+          branches: 70,
+        },
+      },
+    },
   },
   resolve: {
     alias: {

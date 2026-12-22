@@ -50,14 +50,14 @@ export default function NotificationsPage() {
         accessorKey: "summary",
         header: t("articles.colTitle"),
         cell: ({ row }) => (
-          <span className="font-medium text-foreground">{row.original.summary || "—"}</span>
+          <span className="text-foreground font-medium">{row.original.summary || "—"}</span>
         ),
       },
       {
         accessorKey: "username",
         header: t("login.username"),
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-muted-foreground">
+          <span className="text-muted-foreground font-mono text-xs">
             @{row.original.username || "—"}
           </span>
         ),
@@ -66,7 +66,7 @@ export default function NotificationsPage() {
         accessorKey: "operatingTime",
         header: t("notifications.colTime"),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {formatDateTime(row.original.operatingTime, locale)}
           </span>
         ),
@@ -79,7 +79,7 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="space-y-1.5">
         <h1 className="text-3xl font-bold tracking-tight">{t("notifications.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("notifications.subtitle")}</p>
+        <p className="text-muted-foreground text-sm">{t("notifications.subtitle")}</p>
       </div>
 
       <Tabs defaultValue="notices" className="space-y-4">
@@ -110,24 +110,24 @@ export default function NotificationsPage() {
           ) : notices.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center gap-2 py-16 text-center">
-                <Bell className="h-8 w-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">{t("notifications.noNotices")}</p>
+                <Bell className="text-muted-foreground/40 h-8 w-8" />
+                <p className="text-muted-foreground text-sm">{t("notifications.noNotices")}</p>
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-3">
               {notices.map((notice) => (
-                <Card key={notice.id} className="transition-colors hover:border-primary/30">
+                <Card key={notice.id} className="hover:border-primary/30 transition-colors">
                   <CardContent className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="text-base font-semibold text-foreground">{notice.title}</h3>
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                      <h3 className="text-foreground text-base font-semibold">{notice.title}</h3>
+                      <span className="text-muted-foreground inline-flex items-center gap-1 text-xs tabular-nums">
                         <Calendar className="h-3.5 w-3.5" />
                         {formatDateTime(notice.createTime, locale)}
                       </span>
                     </div>
                     {notice.content && (
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
                         {notice.content}
                       </p>
                     )}
@@ -146,7 +146,7 @@ export default function NotificationsPage() {
             pageSize={10}
             toolbarExtra={
               modules.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+                <div className="border-border bg-card flex flex-wrap items-center gap-1 rounded-lg border p-0.5">
                   <Button
                     type="button"
                     size="sm"
@@ -172,7 +172,7 @@ export default function NotificationsPage() {
               ) : undefined
             }
             emptyState={
-              <div className="flex flex-col items-center gap-2 py-4 text-muted-foreground">
+              <div className="text-muted-foreground flex flex-col items-center gap-2 py-4">
                 <Activity className="h-7 w-7 opacity-40" />
                 <p className="text-sm">{t("notifications.noLogs")}</p>
               </div>

@@ -22,6 +22,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { useArticles, useMetrics, useNotices, useOperationLogs } from "@/lib/query/hooks";
+import { siteMeta } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { queryKeys } from "@/lib/query/keys";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -34,6 +36,7 @@ function getGreetingKey(): "greeting_morning" | "greeting_afternoon" | "greeting
 
 export default function HomePage() {
   const { locale, t, localePath } = useI18n();
+  useDocumentTitle(siteMeta(locale, "home").title);
   const queryClient = useQueryClient();
   const authenticated = useAuthStore((s) => s.authenticated);
   const user = useAuthStore((s) => s.user);
@@ -117,19 +120,19 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       {/* Editorial Hero Banner */}
-      <section className="hero-mesh relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 sm:p-8 lg:p-10">
+      <section className="hero-mesh border-border/80 bg-card relative overflow-hidden rounded-3xl border p-6 sm:p-8 lg:p-10">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-3">
             <Badge variant="default" className="gap-1.5 px-3 py-1">
               <Sparkles className="h-3.5 w-3.5" />
               {t("home.badge")}
             </Badge>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="text-foreground text-3xl font-bold tracking-tight sm:text-4xl">
               {greeting}
               {t("home.colon")}
               {displayName}
             </h1>
-            <p className="text-base leading-relaxed text-muted-foreground">{t("home.welcome")}</p>
+            <p className="text-muted-foreground text-base leading-relaxed">{t("home.welcome")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -150,7 +153,7 @@ export default function HomePage() {
               size="icon"
               onClick={handleRefresh}
               aria-label={t("home.refresh")}
-              className="h-11 w-11 rounded-xl border border-border/70 bg-card/80"
+              className="border-border/70 bg-card/80 h-11 w-11 rounded-xl border"
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
             </Button>
@@ -161,16 +164,16 @@ export default function HomePage() {
       {/* Platform Pulse KPI Cards */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
             {t("home.metrics_title")}
           </h2>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {statCards.map(({ label, value, icon: Icon, accent }) => (
-            <Card key={label} className="transition-all duration-150 hover:border-primary/30">
+            <Card key={label} className="hover:border-primary/30 transition-all duration-150">
               <CardContent className="flex items-center justify-between p-5">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground">{label}</p>
+                  <p className="text-muted-foreground text-xs font-medium">{label}</p>
                   {metricsQuery.isLoading ? (
                     <Skeleton className="h-8 w-16" />
                   ) : (
@@ -179,7 +182,9 @@ export default function HomePage() {
                     </p>
                   )}
                 </div>
-                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${accent}`}>
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${accent}`}
+                >
                   <Icon className="h-5 w-5" />
                 </div>
               </CardContent>
@@ -192,12 +197,14 @@ export default function HomePage() {
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {quickLinks.map(({ to, label, icon: Icon, tone }) => (
           <Link key={to} to={to} className="group">
-            <Card className="transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm">
+            <Card className="hover:border-primary/40 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm">
               <CardContent className="flex items-center gap-3 p-4">
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}
+                >
                   <Icon className="h-4 w-4" />
                 </span>
-                <span className="truncate text-sm font-medium text-foreground group-hover:text-primary">
+                <span className="text-foreground group-hover:text-primary truncate text-sm font-medium">
                   {label}
                 </span>
               </CardContent>
@@ -210,7 +217,7 @@ export default function HomePage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">{t("home.latestArticles")}</h2>
-          <Button variant="ghost" size="sm" asChild className="gap-1 text-primary">
+          <Button variant="ghost" size="sm" asChild className="text-primary gap-1">
             <Link to={localePath("/articles")}>
               {t("home.viewAll")}
               <ArrowRight className="h-4 w-4" />
@@ -227,8 +234,8 @@ export default function HomePage() {
         ) : featuredArticles.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <FileText className="mb-3 h-8 w-8 text-muted-foreground/50" />
-              <p className="text-sm text-muted-foreground">{t("home.noArticles")}</p>
+              <FileText className="text-muted-foreground/50 mb-3 h-8 w-8" />
+              <p className="text-muted-foreground text-sm">{t("home.noArticles")}</p>
             </CardContent>
           </Card>
         ) : (
@@ -245,10 +252,10 @@ export default function HomePage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Bell className="h-4 w-4 text-primary" />
+              <Bell className="text-primary h-4 w-4" />
               {t("home.latestNotices")}
             </CardTitle>
-            <Button variant="ghost" size="sm" asChild className="h-8 text-xs text-muted-foreground">
+            <Button variant="ghost" size="sm" asChild className="text-muted-foreground h-8 text-xs">
               <Link to={localePath("/notifications")}>{t("home.viewAll")}</Link>
             </Button>
           </CardHeader>
@@ -256,21 +263,23 @@ export default function HomePage() {
             {noticesQuery.isLoading ? (
               Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)
             ) : latestNotices.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">{t("home.noNotices")}</p>
+              <p className="text-muted-foreground py-6 text-center text-sm">
+                {t("home.noNotices")}
+              </p>
             ) : (
               latestNotices.map((notice) => (
                 <div
                   key={notice.id}
-                  className="rounded-xl border border-border/60 bg-muted/30 p-3.5 transition-colors hover:bg-muted/60"
+                  className="border-border/60 bg-muted/30 hover:bg-muted/60 rounded-xl border p-3.5 transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-medium text-foreground">{notice.title}</p>
-                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                    <p className="text-foreground text-sm font-medium">{notice.title}</p>
+                    <span className="text-muted-foreground shrink-0 text-[11px] tabular-nums">
                       {formatDateTime(notice.createTime, locale)}
                     </span>
                   </div>
                   {notice.content && (
-                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
                       {notice.content}
                     </p>
                   )}
@@ -283,11 +292,16 @@ export default function HomePage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Activity className="h-4 w-4 text-primary" />
+              <Activity className="text-primary h-4 w-4" />
               {t("home.latestLogs")}
             </CardTitle>
             {authenticated && (
-              <Button variant="ghost" size="sm" asChild className="h-8 text-xs text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="text-muted-foreground h-8 text-xs"
+              >
                 <Link to={localePath("/notifications")}>{t("home.viewAll")}</Link>
               </Button>
             )}
@@ -295,7 +309,7 @@ export default function HomePage() {
           <CardContent className="space-y-2.5">
             {!authenticated ? (
               <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-                <p className="text-sm text-muted-foreground">{t("home.noLogs")}</p>
+                <p className="text-muted-foreground text-sm">{t("home.noLogs")}</p>
                 <Button size="sm" variant="outline" asChild>
                   <Link to={localePath("/login")}>{t("nav.login")}</Link>
                 </Button>
@@ -303,26 +317,26 @@ export default function HomePage() {
             ) : logsQuery.isLoading ? (
               Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
             ) : latestLogs.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="text-muted-foreground py-6 text-center text-sm">
                 {t("notifications.noLogs")}
               </p>
             ) : (
               latestLogs.map((logItem) => (
                 <div
                   key={logItem.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-3"
+                  className="border-border/60 bg-muted/30 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="text-foreground truncate text-sm font-medium">
                       {logItem.summary || logItem.module}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="text-muted-foreground truncate text-xs">
                       {logItem.module} · @{logItem.username}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge variant="secondary">{logItem.module}</Badge>
-                    <span className="hidden text-[11px] text-muted-foreground tabular-nums sm:inline">
+                    <span className="text-muted-foreground hidden text-[11px] tabular-nums sm:inline">
                       {formatDateTime(logItem.operatingTime, locale)}
                     </span>
                   </div>

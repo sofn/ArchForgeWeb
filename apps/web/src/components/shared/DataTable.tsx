@@ -90,7 +90,7 @@ export function DataTable<TData, TValue>({
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             {searchable && (
               <div className="relative w-full max-w-xs">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
                   value={globalFilter}
                   onChange={(e) => setGlobalFilter(e.target.value)}
@@ -103,7 +103,7 @@ export function DataTable<TData, TValue>({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="text-muted-foreground text-xs tabular-nums">
               {t("rows", { count: filteredCount })}
             </span>
             <DropdownMenu>
@@ -132,7 +132,7 @@ export function DataTable<TData, TValue>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xs">
+      <div className="border-border/80 bg-card overflow-hidden rounded-2xl border shadow-2xs">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -146,13 +146,13 @@ export function DataTable<TData, TValue>({
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                          className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1.5 font-semibold transition-colors"
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           {sorted === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5 text-primary" />
+                            <ArrowUp className="text-primary h-3.5 w-3.5" />
                           ) : sorted === "desc" ? (
-                            <ArrowDown className="h-3.5 w-3.5 text-primary" />
+                            <ArrowDown className="text-primary h-3.5 w-3.5" />
                           ) : (
                             <ArrowUpDown className="h-3.5 w-3.5 opacity-45" />
                           )}
@@ -190,9 +190,7 @@ export function DataTable<TData, TValue>({
             ) : (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columns.length} className="py-12 text-center">
-                  {emptyState ?? (
-                    <p className="text-sm text-muted-foreground">{t("noResults")}</p>
-                  )}
+                  {emptyState ?? <p className="text-muted-foreground text-sm">{t("noResults")}</p>}
                 </TableCell>
               </TableRow>
             )}
@@ -202,7 +200,7 @@ export function DataTable<TData, TValue>({
 
       {enablePagination && table.getPageCount() > 1 && (
         <div className="flex items-center justify-between pt-1">
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {t("page")} {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
           </span>
           <div className="flex items-center gap-2">

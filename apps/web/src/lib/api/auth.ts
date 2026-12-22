@@ -10,9 +10,9 @@ import type {
 } from "./types";
 
 /**
- * Client auth calls — routed through the Next BFF (/api/auth/*), NOT the
- * backend. The routes exchange tokens for HttpOnly cookies and return only
- * the sanitized user profile, so the browser never sees credential material.
+ * Client auth calls — routed through the same-origin Node BFF (/api/auth/*),
+ * NOT the backend. The routes exchange tokens for HttpOnly cookies and return
+ * only the sanitized user profile, so the browser never sees credential material.
  */
 
 /** What login/register hand back to the SPA (no tokens). */
@@ -63,9 +63,7 @@ export async function changePassword(data: WebChangePasswordRequest): Promise<bo
   return unwrap<boolean>(api.POST("/web/user/change-password", { body: data }));
 }
 
-export async function sendVerificationCode(
-  data: WebSendVerificationCodeRequest
-): Promise<boolean> {
+export async function sendVerificationCode(data: WebSendVerificationCodeRequest): Promise<boolean> {
   return unwrap<boolean>(api.POST("/web/verification-code/send", { body: data }));
 }
 

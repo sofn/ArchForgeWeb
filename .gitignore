@@ -3,8 +3,6 @@ node_modules
 .pnpm-store
 
 # build outputs
-.next/
-out/
 dist/
 dist-server/
 .turbo/
@@ -12,6 +10,7 @@ dist-server/
 storybook-static/
 
 # test outputs
+coverage/
 test-results/
 playwright-report/
 playwright/.cache/

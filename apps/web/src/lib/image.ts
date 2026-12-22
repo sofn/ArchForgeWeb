@@ -5,16 +5,21 @@ function readAllowedDomainsEnv(): string | undefined {
     typeof import.meta !== "undefined"
       ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
       : undefined;
-  const procEnv = typeof process !== "undefined" ? process.env : undefined;
-  return (
-    procEnv?.VITE_ALLOWED_IMAGE_DOMAINS ||
-    procEnv?.NEXT_PUBLIC_ALLOWED_IMAGE_DOMAINS ||
-    metaEnv?.VITE_ALLOWED_IMAGE_DOMAINS
-  );
+  return metaEnv?.VITE_ALLOWED_IMAGE_DOMAINS;
+}
+
+function currentPageOrigin(): string | undefined {
+  const scope = globalThis as {
+    window?: { location?: { origin?: string } };
+    location?: { origin?: string };
+  };
+  return scope.window?.location?.origin ?? scope.location?.origin;
 }
 
 function getAllowedImageOrigins(): Set<string> {
   const origins = new Set<string>();
+  const pageOrigin = currentPageOrigin();
+  if (pageOrigin) origins.add(pageOrigin);
 
   try {
     const url = new URL(API_BASE);
@@ -45,14 +50,12 @@ function getAllowedImageOrigins(): Set<string> {
   return origins;
 }
 
-const ALLOWED_IMAGE_ORIGINS = getAllowedImageOrigins();
-
 export function isAllowedImageUrl(url: string): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-    return ALLOWED_IMAGE_ORIGINS.has(`${parsed.protocol}//${parsed.host}`);
+    return getAllowedImageOrigins().has(`${parsed.protocol}//${parsed.host}`);
   } catch {
     return false;
   }

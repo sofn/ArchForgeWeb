@@ -14,12 +14,15 @@ import type { WebArticleSummary } from "@/lib/api";
 import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { useArticles, useCategories } from "@/lib/query/hooks";
+import { siteMeta } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { usePreferencesStore } from "@/stores/preferencesStore";
 
 const PAGE_SIZE = 12;
 
 export default function ArticlesPage() {
   const { locale, t, localePath } = useI18n();
+  useDocumentTitle(siteMeta(locale, "articles").title);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const categoryIdRaw = searchParams.get("categoryId");
@@ -75,11 +78,11 @@ export default function ArticlesPage() {
             to={localePath(`/articles/${row.original.slug}`)}
             className="group inline-flex flex-col gap-0.5"
           >
-            <span className="font-medium text-foreground group-hover:text-primary">
+            <span className="text-foreground group-hover:text-primary font-medium">
               {row.original.title}
             </span>
             {row.original.summary && (
-              <span className="line-clamp-1 max-w-md text-xs text-muted-foreground">
+              <span className="text-muted-foreground line-clamp-1 max-w-md text-xs">
                 {row.original.summary}
               </span>
             )}
@@ -100,7 +103,7 @@ export default function ArticlesPage() {
         accessorKey: "publishTime",
         header: t("articles.colPublished"),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {row.original.publishTime ? formatDateTime(row.original.publishTime, locale) : "—"}
           </span>
         ),
@@ -128,13 +131,13 @@ export default function ArticlesPage() {
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="space-y-1.5">
           <h1 className="text-3xl font-bold tracking-tight">{t("articles.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("articles.hero")}</p>
+          <p className="text-muted-foreground text-sm">{t("articles.hero")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
               <Input
                 value={draftKeyword}
                 onChange={(e) => setDraftKeyword(e.target.value)}
@@ -147,7 +150,7 @@ export default function ArticlesPage() {
             </Button>
           </form>
 
-          <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
+          <div className="border-border bg-card inline-flex items-center rounded-lg border p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
@@ -198,7 +201,7 @@ export default function ArticlesPage() {
           >
             {cat.name}
             {typeof cat.articleCount === "number" && (
-              <span className="ml-1 opacity-70 tabular-nums">{cat.articleCount}</span>
+              <span className="ml-1 tabular-nums opacity-70">{cat.articleCount}</span>
             )}
           </Button>
         ))}
@@ -213,7 +216,7 @@ export default function ArticlesPage() {
           searchable={false}
           enablePagination={false}
           emptyState={
-            <div className="flex flex-col items-center gap-2 py-4 text-muted-foreground">
+            <div className="text-muted-foreground flex flex-col items-center gap-2 py-4">
               <BookOpen className="h-7 w-7 opacity-40" />
               <p className="text-sm">{t("articles.empty")}</p>
             </div>
@@ -228,8 +231,8 @@ export default function ArticlesPage() {
       ) : articles.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <BookOpen className="mb-3 h-9 w-9 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">{t("articles.empty")}</p>
+            <BookOpen className="text-muted-foreground/40 mb-3 h-9 w-9" />
+            <p className="text-muted-foreground text-sm">{t("articles.empty")}</p>
           </CardContent>
         </Card>
       ) : (

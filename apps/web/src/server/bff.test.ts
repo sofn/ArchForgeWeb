@@ -1,65 +1,19 @@
-import { EventEmitter } from "node:events";
-import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeProxyPath } from "@/lib/http/proxy-path";
 import {
-  clientIp,
   getRateLimitBucketCountForTest,
   rateLimit,
   resetRateLimitBucketsForTest,
 } from "@/lib/http/rate-limit";
 import { resolveSafeTokenHeaderName } from "@/lib/http/shared";
-import { handleBffRequest } from "@/server/bff";
+import {
+  articleLookup,
+  handleBffRequest,
+  resetSitemapCacheForTest,
+  resolveClientIp,
+} from "@/server/bff";
 import { buildCsp, isSameOriginMutation, safeRedirectTarget } from "@/server/security";
-
-function createMockReqRes(opts: {
-  method?: string;
-  url: string;
-  headers?: IncomingHttpHeaders;
-  body?: string;
-}) {
-  const req = new EventEmitter() as IncomingMessage & {
-    [Symbol.asyncIterator]: () => AsyncGenerator<Buffer, void, unknown>;
-  };
-  req.method = opts.method ?? "GET";
-  req.url = opts.url;
-  req.headers = { host: "localhost:3000", ...opts.headers };
-  req.socket = { remoteAddress: "127.0.0.1" } as IncomingMessage["socket"];
-  req[Symbol.asyncIterator] = async function* () {
-    if (opts.body !== undefined) {
-      yield Buffer.from(opts.body, "utf8");
-    }
-  };
-
-  const headersMap = new Map<string, string | string[]>();
-  let bodyBuf = Buffer.alloc(0);
-  const resObj = {
-    statusCode: 200,
-    headersSent: false,
-    setHeader(name: string, val: string | string[]) {
-      headersMap.set(name.toLowerCase(), val);
-    },
-    getHeader(name: string) {
-      return headersMap.get(name.toLowerCase());
-    },
-    end(chunk?: string | Buffer) {
-      if (chunk) {
-        bodyBuf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, "utf8");
-      }
-      resObj.headersSent = true;
-    },
-  };
-  const res = resObj as unknown as ServerResponse;
-
-  return {
-    req,
-    res,
-    getStatus: () => res.statusCode,
-    getHeader: (name: string) => headersMap.get(name.toLowerCase()),
-    getText: () => bodyBuf.toString("utf8"),
-    getJson: () => JSON.parse(bodyBuf.toString("utf8")),
-  };
-}
+import { createMockReqRes } from "@/test/mock-http";
 
 describe("proxy path normalization & header allowlist", () => {
   it("allows normalized web/* paths and blocks non-web / traversal / auth endpoints", () => {
@@ -103,9 +57,9 @@ describe("security helpers (redirect, origin, CSP, rate-limit)", () => {
     expect(
       isSameOriginMutation({ host: "web.example.com", origin: "https://evil.example.com" })
     ).toBe(false);
-    expect(
-      isSameOriginMutation({ host: "web.example.com", "sec-fetch-site": "same-site" })
-    ).toBe(false);
+    expect(isSameOriginMutation({ host: "web.example.com", "sec-fetch-site": "same-site" })).toBe(
+      false
+    );
     expect(
       isSameOriginMutation({
         host: "127.0.0.1:3000",
@@ -123,12 +77,7 @@ describe("security helpers (redirect, origin, CSP, rate-limit)", () => {
     expect(prodCsp).toContain("frame-ancestors 'none'");
   });
 
-  it("uses rightmost proxy IP and enforces hard rate-limit key ceiling", () => {
-    const req = new Request("https://web.example.com/api/auth/login", {
-      headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.55" },
-    });
-    expect(clientIp(req)).toBe("203.0.113.55");
-
+  it("enforces the hard rate-limit key ceiling", () => {
     for (let i = 0; i < 5120; i++) {
       rateLimit(`burst:${i}`, 10, 60_000);
     }
@@ -136,19 +85,67 @@ describe("security helpers (redirect, origin, CSP, rate-limit)", () => {
   });
 });
 
+describe("client address resolution", () => {
+  const previousHops = process.env.TRUSTED_PROXY_HOPS;
+
+  afterEach(() => {
+    if (previousHops === undefined) delete process.env.TRUSTED_PROXY_HOPS;
+    else process.env.TRUSTED_PROXY_HOPS = previousHops;
+  });
+
+  it("ignores client-writable forwarding headers when no proxy is declared", () => {
+    delete process.env.TRUSTED_PROXY_HOPS;
+    const ctx = createMockReqRes({
+      url: "/api/auth/login",
+      headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.55", "x-real-ip": "10.8.0.1" },
+      remoteAddress: "198.51.100.7",
+    });
+    expect(resolveClientIp(ctx.req)).toBe("198.51.100.7");
+  });
+
+  it("trusts the declared number of proxy hops from the right", () => {
+    process.env.TRUSTED_PROXY_HOPS = "1";
+    const ctx = createMockReqRes({
+      url: "/api/auth/login",
+      headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.55" },
+      remoteAddress: "198.51.100.7",
+    });
+    expect(resolveClientIp(ctx.req)).toBe("203.0.113.55");
+
+    process.env.TRUSTED_PROXY_HOPS = "2";
+    expect(resolveClientIp(ctx.req)).toBe("1.2.3.4");
+  });
+
+  it("falls back to the socket address when a trusted hop is missing", () => {
+    process.env.TRUSTED_PROXY_HOPS = "2";
+    const ctx = createMockReqRes({
+      url: "/api/auth/login",
+      headers: { "x-forwarded-for": "203.0.113.55" },
+      remoteAddress: "198.51.100.7",
+    });
+    expect(resolveClientIp(ctx.req)).toBe("198.51.100.7");
+  });
+});
+
 describe("Node BFF route handler", () => {
   const originalFetch = globalThis.fetch;
-  const prevSecret = process.env.REVALIDATE_SECRET;
+  const previousSiteUrl = process.env.SITE_URL;
+  const previousHops = process.env.TRUSTED_PROXY_HOPS;
 
   beforeEach(() => {
     resetRateLimitBucketsForTest();
-    process.env.REVALIDATE_SECRET = "test-secret";
+    resetSitemapCacheForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    if (prevSecret === undefined) delete process.env.REVALIDATE_SECRET;
-    else process.env.REVALIDATE_SECRET = prevSecret;
+    vi.restoreAllMocks();
+    if (previousSiteUrl === undefined) delete process.env.SITE_URL;
+    else process.env.SITE_URL = previousSiteUrl;
+    if (previousHops === undefined) delete process.env.TRUSTED_PROXY_HOPS;
+    else process.env.TRUSTED_PROXY_HOPS = previousHops;
   });
 
   it("blocks AI training crawlers with 403", async () => {
@@ -156,6 +153,27 @@ describe("Node BFF route handler", () => {
     const handled = await handleBffRequest(ctx.req, ctx.res, { isProd: true });
     expect(handled).toBe(true);
     expect(ctx.getStatus()).toBe(403);
+  });
+
+  it("has no revalidate endpoint", async () => {
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/revalidate",
+      headers: { authorization: "Bearer whatever" },
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(404);
+  });
+
+  it("clears cookies on GET /api/auth/logout and rejects unsafe redirect targets", async () => {
+    const badLogout = createMockReqRes({
+      method: "GET",
+      url: "/api/auth/logout?redirect=/%09/evil.example",
+    });
+    await handleBffRequest(badLogout.req, badLogout.res, { isProd: false });
+    expect(badLogout.getStatus()).toBe(200);
+    expect(badLogout.getHeader("location")).toBeUndefined();
+    expect(String(badLogout.getHeader("set-cookie"))).toContain("token=");
   });
 
   it("isolates per-user token refresh so concurrent users never hijack sessions", async () => {
@@ -167,7 +185,8 @@ describe("Node BFF route handler", () => {
     let refreshCalls = 0;
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const headers = (init?.headers ?? {}) as Record<string, string>;
       upstreamCalls.push({ url, headers: { ...headers } });
 
@@ -218,28 +237,471 @@ describe("Node BFF route handler", () => {
     expect(setCookieA).toContain("refreshToken=ref-A-2");
   });
 
-  it("enforces header-only auth on /api/revalidate and clears cookies on GET /api/auth/logout", async () => {
-    const queryReval = createMockReqRes({
-      method: "POST",
-      url: "/api/revalidate?secret=test-secret",
-    });
-    await handleBffRequest(queryReval.req, queryReval.res, { isProd: false });
-    expect(queryReval.getStatus()).toBe(401);
+  it("limits logins per client even when every request claims a different forwarded address", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 401, message: "bad credentials" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
 
-    const bearerReval = createMockReqRes({
-      method: "POST",
-      url: "/api/revalidate",
-      headers: { authorization: "Bearer test-secret" },
-    });
-    await handleBffRequest(bearerReval.req, bearerReval.res, { isProd: false });
-    expect(bearerReval.getStatus()).toBe(200);
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const ctx = createMockReqRes({
+        method: "POST",
+        url: "/api/auth/login",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": `10.9.0.${i}`,
+          "x-real-ip": `10.8.0.${i}`,
+        },
+        remoteAddress: "203.0.113.9",
+        body: JSON.stringify({ username: "alice", password: "wrong" }),
+      });
+      await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+      statuses.push(ctx.getStatus());
+    }
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
+    expect(statuses.slice(10)).toEqual([429, 429]);
+  });
 
-    const badLogout = createMockReqRes({
-      method: "GET",
-      url: "/api/auth/logout?redirect=/%09/evil.example",
+  it("tells the backend which client it is calling for", async () => {
+    let forwardedFor: string | undefined;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      forwardedFor = headers["X-Forwarded-For"];
+      return new Response(JSON.stringify({ code: 0, data: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      url: "/api/proxy/web/articles",
+      remoteAddress: "203.0.113.9",
+      headers: { "x-forwarded-for": "1.2.3.4" },
     });
-    await handleBffRequest(badLogout.req, badLogout.res, { isProd: false });
-    expect(badLogout.getStatus()).toBe(200);
-    expect(badLogout.getHeader("location")).toBeUndefined();
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(forwardedFor).toBe("203.0.113.9");
+  });
+
+  it("answers 504 on a backend timeout and 502 on other failures", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    globalThis.fetch = vi.fn(async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    }) as typeof fetch;
+    const timeout = createMockReqRes({ url: "/api/proxy/web/articles?token=secret" });
+    await handleBffRequest(timeout.req, timeout.res, { isProd: false });
+    expect(timeout.getStatus()).toBe(504);
+
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const failure = createMockReqRes({ url: "/api/proxy/web/articles?token=secret" });
+    await handleBffRequest(failure.req, failure.res, { isProd: false });
+    expect(failure.getStatus()).toBe(502);
+
+    const logged = errorLog.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(logged).toContain("upstream GET /web/articles failed");
+    expect(logged).not.toContain("secret");
+  });
+
+  it("rejects an oversized login body before parsing it", async () => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { "content-type": "application/json" },
+      body: "x".repeat(65 * 1024),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("builds sitemap, robots and rss links from SITE_URL when it is set", async () => {
+    process.env.SITE_URL = "https://www.example.com";
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: { list: [{ slug: "hello", title: "Hello", summary: "Hi" }] },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const robots = createMockReqRes({
+      url: "/robots.txt",
+      headers: { host: "evil.example" },
+    });
+    await handleBffRequest(robots.req, robots.res, { isProd: false });
+    expect(robots.getText()).toContain("Sitemap: https://www.example.com/sitemap.xml");
+
+    const sitemap = createMockReqRes({ url: "/sitemap.xml", headers: { host: "evil.example" } });
+    await handleBffRequest(sitemap.req, sitemap.res, { isProd: false });
+    expect(sitemap.getText()).toContain("<loc>https://www.example.com/en</loc>");
+    expect(sitemap.getText()).not.toContain("evil.example");
+
+    const rss = createMockReqRes({ url: "/rss.xml", headers: { host: "evil.example" } });
+    await handleBffRequest(rss.req, rss.res, { isProd: false });
+    expect(rss.getText()).toContain("https://www.example.com/en/articles/hello");
+    expect(rss.getText()).not.toContain("evil.example");
+  });
+});
+
+describe("BFF auth and proxy success paths", () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    resetRateLimitBucketsForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("exchanges a successful login for HttpOnly cookies", async () => {
+    let forwarded: string | undefined;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      forwarded = ((init?.headers ?? {}) as Record<string, string>)["X-Forwarded-For"];
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: {
+            accessToken: "access-1",
+            tokenName: "Authorization",
+            refreshToken: "refresh-1",
+            userId: 7,
+            username: "alice",
+            nickname: "Alice",
+            avatar: "",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { "content-type": "application/json" },
+      remoteAddress: "203.0.113.20",
+      body: JSON.stringify({ username: "alice", password: "secret" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toMatchObject({ code: 0, data: { userId: 7, username: "alice" } });
+    const cookies = String(ctx.getHeader("set-cookie"));
+    expect(cookies).toContain("token=access-1");
+    expect(cookies).toContain("HttpOnly");
+    expect(cookies).toContain("refreshToken=refresh-1");
+    expect(forwarded).toBe("203.0.113.20");
+  });
+
+  it("exchanges a successful registration for HttpOnly cookies", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: {
+            accessToken: "access-2",
+            tokenName: "satoken",
+            refreshToken: "refresh-2",
+            userId: 8,
+            username: "bob",
+            nickname: "Bob",
+            avatar: "",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/register",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "bob@example.com", password: "Password1", code: "123456" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(String(ctx.getHeader("set-cookie"))).toContain("token=access-2");
+  });
+
+  it("forwards logout revocation and clears cookies", async () => {
+    let upstreamUrl = "";
+    let upstreamAuth = "";
+    let upstreamBody = "";
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      upstreamUrl = String(input);
+      upstreamAuth = ((init?.headers ?? {}) as Record<string, string>).Authorization ?? "";
+      upstreamBody = String(init?.body ?? "");
+      return new Response(JSON.stringify({ code: 0 }), { status: 200 });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/auth/logout",
+      headers: { cookie: "token=tok; refreshToken=ref; tokenName=Authorization" },
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(upstreamUrl).toContain("/web/logout");
+    expect(upstreamAuth).toBe("Bearer tok");
+    expect(upstreamBody).toContain("ref");
+    expect(String(ctx.getHeader("set-cookie"))).toContain("Max-Age=0");
+  });
+
+  it("rotates cookies on GET /api/auth/refresh and redirects to the target", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: {
+            accessToken: "new-token",
+            refreshToken: "new-refresh",
+            tokenName: "Authorization",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const success = createMockReqRes({
+      url: "/api/auth/refresh?redirect=%2Fen%2Fprofile",
+      headers: { cookie: "refreshToken=old-refresh" },
+    });
+    await handleBffRequest(success.req, success.res, { isProd: false });
+    expect(success.getStatus()).toBe(307);
+    expect(success.getHeader("location")).toBe("http://localhost:3000/en/profile");
+    expect(String(success.getHeader("set-cookie"))).toContain("token=new-token");
+
+    const missing = createMockReqRes({ url: "/api/auth/refresh" });
+    await handleBffRequest(missing.req, missing.res, { isProd: false });
+    expect(missing.getStatus()).toBe(307);
+    expect(String(missing.getHeader("set-cookie"))).toContain("Max-Age=0");
+  });
+
+  it("proxies a JSON mutation with its body and visitor address", async () => {
+    let receivedBody = "";
+    let receivedType = "";
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      receivedBody = Buffer.from(init?.body as Buffer).toString("utf8");
+      receivedType = ((init?.headers ?? {}) as Record<string, string>)["Content-Type"] ?? "";
+      return new Response(JSON.stringify({ code: 0, data: 99 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: "/api/proxy/web/articles",
+      headers: {
+        "content-type": "application/json",
+        cookie: "token=tok",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({ title: "Hello" }),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toEqual({ code: 0, data: 99 });
+    expect(receivedBody).toBe('{"title":"Hello"}');
+    expect(receivedType).toBe("application/json");
+  });
+
+  it("keeps the rss feed usable when the backend is unreachable", async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const ctx = createMockReqRes({ url: "/rss.xml" });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getText()).toContain('<rss version="2.0">');
+  });
+});
+
+describe("article head lookup and sitemap caching", () => {
+  const originalFetch = globalThis.fetch;
+  const previousSiteUrl = process.env.SITE_URL;
+
+  beforeEach(() => {
+    resetRateLimitBucketsForTest();
+    resetSitemapCacheForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+    if (previousSiteUrl === undefined) delete process.env.SITE_URL;
+    else process.env.SITE_URL = previousSiteUrl;
+  });
+
+  it("maps article fields and caches both found and missing articles", async () => {
+    let calls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      calls += 1;
+      const url = String(input);
+      if (url.endsWith("/web/articles/hello")) {
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            data: {
+              title: "Hello",
+              summary: "Summary",
+              slug: "hello",
+              publishTime: "2026-12-01T10:00:00",
+              coverImageUrl: "https://cdn.example/cover.png",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ code: 404 }), { status: 404 });
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({ url: "/en/articles/hello", remoteAddress: "203.0.113.30" });
+    const lookup = articleLookup(ctx.req);
+    const first = await lookup("hello");
+    expect(first).toMatchObject({
+      title: "Hello",
+      summary: "Summary",
+      slug: "hello",
+      publishTime: "2026-12-01T10:00:00",
+      coverImageUrl: "https://cdn.example/cover.png",
+    });
+    const second = await lookup("hello");
+    expect(second).toEqual(first);
+    expect(calls).toBe(1);
+
+    const missing = await lookup("missing-slug");
+    expect(missing).toBeNull();
+    const missingAgain = await lookup("missing-slug");
+    expect(missingAgain).toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  it("handles backend failures and unusual envelopes without caching them", async () => {
+    const ctx = createMockReqRes({ url: "/en/articles/x", remoteAddress: "203.0.113.31" });
+    const lookup = articleLookup(ctx.req);
+
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    expect(await lookup("unreachable")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 0 }), { status: 500 });
+    }) as typeof fetch;
+    expect(await lookup("error-500")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 500, message: "boom" }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("error-code")).toBeUndefined();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 404 }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("code-404")).toBeNull();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response(JSON.stringify({ code: 0, data: null }), { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("data-null")).toBeNull();
+
+    globalThis.fetch = vi.fn(async () => {
+      return new Response("not json", { status: 200 });
+    }) as typeof fetch;
+    expect(await lookup("bad-json")).toBeUndefined();
+  });
+
+  it("caps uncached article lookups per client per minute", async () => {
+    const ctx = createMockReqRes({ url: "/en/articles/rl", remoteAddress: "203.0.113.32" });
+    const lookup = articleLookup(ctx.req);
+    const fetchMock = vi.fn(async () => new Response("nope", { status: 500 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    for (let i = 0; i < 70; i += 1) {
+      await lookup(`rate-limited-${i}`);
+    }
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(60);
+  });
+
+  it("builds and caches the sitemap, falling back to static links on failure", async () => {
+    process.env.SITE_URL = "https://sitemap.example";
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({ slug: `post-${i}` }));
+    let calls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      calls += 1;
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get("currentPage"));
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          data: { list: page === 1 ? firstPage : [{ slug: "post-100" }] },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    const ctx = createMockReqRes({ url: "/sitemap.xml", remoteAddress: "203.0.113.33" });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    expect(ctx.getStatus()).toBe(200);
+    const xml = ctx.getText();
+    expect(xml).toContain("<loc>https://sitemap.example/en/articles/post-0</loc>");
+    expect(xml).toContain("<loc>https://sitemap.example/zh/articles/post-100</loc>");
+    expect(calls).toBe(2);
+
+    const cached = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(cached.req, cached.res, { isProd: false });
+    expect(cached.getText()).toBe(xml);
+    expect(calls).toBe(2);
+
+    process.env.SITE_URL = "https://sitemap-other.example";
+    const otherSite = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(otherSite.req, otherSite.res, { isProd: false });
+    expect(otherSite.getText()).toContain(
+      "<loc>https://sitemap-other.example/en/articles/post-0</loc>"
+    );
+    expect(calls).toBe(2);
+
+    resetSitemapCacheForTest();
+    process.env.SITE_URL = "https://sitemap-fail.example";
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError("down");
+    }) as typeof fetch;
+    const fallback = createMockReqRes({ url: "/sitemap.xml" });
+    await handleBffRequest(fallback.req, fallback.res, { isProd: false });
+    expect(fallback.getStatus()).toBe(200);
+    expect(fallback.getText()).toContain("<loc>https://sitemap-fail.example/en</loc>");
+    expect(fallback.getText()).not.toContain("/articles/post-0");
+  });
+
+  it("caches the sitemap article list across Host headers when SITE_URL is unset", async () => {
+    let calls = 0;
+    globalThis.fetch = vi.fn(async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ code: 0, data: { list: [{ slug: "shared-post" }] } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    for (const host of ["one.example", "two.example", "three.example"]) {
+      const ctx = createMockReqRes({ url: "/sitemap.xml", headers: { host } });
+      await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+      expect(ctx.getText()).toContain(`<loc>http://${host}/en/articles/shared-post</loc>`);
+    }
+    expect(calls).toBe(1);
   });
 });

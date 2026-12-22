@@ -12,6 +12,8 @@ import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
 import { isAllowedImageUrl } from "@/lib/image";
 import { useArticle } from "@/lib/query/hooks";
+import { SITE_NAME } from "@/lib/site-meta";
+import { useDocumentTitle } from "@/lib/use-document-title";
 
 function estimateReadingMinutes(content: string): number {
   const words = content.trim().split(/\s+/).length;
@@ -26,6 +28,7 @@ export default function ArticleDetailPage() {
   const [progress, setProgress] = useState(0);
 
   const articleQuery = useArticle(slug);
+  useDocumentTitle(articleQuery.data ? `${articleQuery.data.title} — ${SITE_NAME}` : undefined);
 
   useEffect(() => {
     const onScroll = () => {
@@ -82,7 +85,7 @@ export default function ArticleDetailPage() {
 
       <article className="mx-auto max-w-3xl space-y-8 pb-8">
         <div>
-          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="text-muted-foreground -ml-2">
             <Link to={localePath("/articles")}>
               <ArrowLeft className="h-4 w-4" />
               {t("articles.back")}
@@ -93,24 +96,24 @@ export default function ArticleDetailPage() {
         <header className="space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
             {article.categoryName && <Badge>{article.categoryName}</Badge>}
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
               <Clock className="h-3.5 w-3.5" />
               {t("common.minRead", { minutes: readingMinutes })}
             </span>
             {article.publishTime && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              <span className="text-muted-foreground inline-flex items-center gap-1 text-xs tabular-nums">
                 <Calendar className="h-3.5 w-3.5" />
                 {formatDateTime(article.publishTime, locale)}
               </span>
             )}
           </div>
 
-          <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
+          <h1 className="text-foreground text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
             {article.title}
           </h1>
 
           {article.summary && (
-            <p className="text-lg leading-relaxed text-muted-foreground">{article.summary}</p>
+            <p className="text-muted-foreground text-lg leading-relaxed">{article.summary}</p>
           )}
 
           <div className="flex items-center justify-between pt-2">
@@ -121,7 +124,7 @@ export default function ArticleDetailPage() {
         <Separator />
 
         {hasCover && (
-          <div className="overflow-hidden rounded-2xl border border-border/70 bg-muted shadow-xs">
+          <div className="border-border/70 bg-muted overflow-hidden rounded-2xl border shadow-xs">
             <img
               src={article.coverImageUrl}
               alt={article.title}
@@ -131,7 +134,7 @@ export default function ArticleDetailPage() {
           </div>
         )}
 
-        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
+        <div className="border-border/60 bg-card rounded-2xl border p-6 sm:p-8">
           <Markdown content={article.content ?? ""} />
         </div>
       </article>

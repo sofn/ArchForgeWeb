@@ -38,7 +38,11 @@ export function ShareButtons({ title }: ShareButtonsProps) {
   return (
     <div className="flex items-center gap-2">
       <Button variant="outline" size="sm" onClick={() => void handleCopy()}>
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Link2 className="h-3.5 w-3.5" />}
+        {copied ? (
+          <Check className="h-3.5 w-3.5 text-emerald-500" />
+        ) : (
+          <Link2 className="h-3.5 w-3.5" />
+        )}
         {t("common.copyLink")}
       </Button>
       <Button variant="secondary" size="sm" onClick={() => void handleNativeShare()}>

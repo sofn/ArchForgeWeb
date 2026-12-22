@@ -1,7 +1,7 @@
 /**
- * Central bot policy, shared by robots.ts (advisory) and middleware
- * (enforced). Keep this the single source of truth — robots.txt alone is a
- * gentlemen's agreement; the middleware 403 is the actual fence.
+ * Central bot policy, shared by the robots.txt response (advisory) and the
+ * BFF request fence (enforced). Keep this the single source of truth —
+ * robots.txt alone is a gentlemen's agreement; the 403 is the actual fence.
  */
 
 /** AI training crawlers — allowed to index nothing, blocked at the edge. */

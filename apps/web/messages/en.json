@@ -1,10 +1,4 @@
 {
-  "metadata": {
-    "title": "ArchForgeWeb — Modern Community & Workspace",
-    "description": "A refined C-end experience powered by ArchForge.",
-    "homeTitle": "ArchForgeWeb — Home",
-    "homeDescription": "Your workspace at a glance: live metrics, notices, activity logs, and curated community articles."
-  },
   "nav": {
     "home": "Home",
     "articles": "Articles",

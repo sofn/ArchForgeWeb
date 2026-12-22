@@ -1,9 +1,4 @@
-const PROXY_BLOCKLIST = new Set([
-  "web/login",
-  "web/register",
-  "web/refresh-token",
-  "web/logout",
-]);
+const PROXY_BLOCKLIST = new Set(["web/login", "web/register", "web/refresh-token", "web/logout"]);
 
 function hasControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
@@ -14,8 +9,7 @@ function hasControlChar(value: string): boolean {
 }
 
 export type NormalizedProxyPathResult =
-  | { ok: true; encodedPath: string; normalizedPath: string }
-  | { ok: false; status: 400 | 404 };
+  { ok: true; encodedPath: string; normalizedPath: string } | { ok: false; status: 400 | 404 };
 
 /**
  * Validates and normalizes the `/api/proxy/...` suffix:

@@ -4,7 +4,8 @@ import { RouteError } from "@/components/boundaries/RouteError";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
-import { DEFAULT_LOCALE, LOCALES, type AppLocale } from "@/lib/routes";
+import { DEFAULT_LOCALE, LOCALES, localeFromPath, type AppLocale } from "@/lib/routes";
+import { siteMeta } from "@/lib/site-meta";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ArticlesPage = lazy(() => import("@/pages/ArticlesPage"));
@@ -77,3 +78,11 @@ export const router = createBrowserRouter([
     element: <Navigate to={`/${DEFAULT_LOCALE}`} replace />,
   },
 ]);
+
+let lastPathname = router.state.location.pathname;
+router.subscribe((state) => {
+  const pathname = state.location.pathname;
+  if (pathname === lastPathname) return;
+  lastPathname = pathname;
+  document.title = siteMeta(localeFromPath(pathname), "default").title;
+});
