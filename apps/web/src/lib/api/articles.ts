@@ -36,9 +36,7 @@ export async function getMyArticles(
 }
 
 export async function getArticle(slug: string): Promise<WebArticleDetail> {
-  return unwrap<WebArticleDetail>(
-    api.GET("/web/articles/{id}", { params: { path: { id: slug } } })
-  );
+  return unwrap<WebArticleDetail>(api.GET("/web/articles/{slug}", { params: { path: { slug } } }));
 }
 
 /** A one-time token; the backend spends it on the first POST that carries it. */
@@ -59,11 +57,13 @@ export async function createArticle(
 }
 
 export async function updateArticle(id: number, data: WebArticleUpdateRequest): Promise<boolean> {
-  return unwrap<boolean>(api.PUT("/web/articles/{id}", { params: { path: { id } }, body: data }));
+  return unwrap<boolean>(
+    api.PUT("/web/user/articles/{id}", { params: { path: { id } }, body: data })
+  );
 }
 
 export async function deleteArticle(id: number): Promise<boolean> {
-  return unwrap<boolean>(api.DELETE("/web/articles/{id}", { params: { path: { id } } }));
+  return unwrap<boolean>(api.DELETE("/web/user/articles/{id}", { params: { path: { id } } }));
 }
 
 export async function uploadImage(file: File): Promise<FileUploadResponse> {

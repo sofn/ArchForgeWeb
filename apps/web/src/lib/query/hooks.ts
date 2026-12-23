@@ -7,7 +7,6 @@ import {
   getArticle,
   getArticles,
   getCategories,
-  getIdempotencyToken,
   getMetrics,
   getMyArticles,
   getNotices,
@@ -104,18 +103,6 @@ export function useMyArticles(currentPage: number, pageSize = 20, enabled = true
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 15_000,
-  });
-}
-
-/** Fetched when the write form opens; refetch after a failed submit, because a failed attempt may have spent it. */
-export function useIdempotencyToken(enabled = true) {
-  return useQuery({
-    queryKey: ["idempotency-token"],
-    queryFn: getIdempotencyToken,
-    enabled,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
   });
 }
 

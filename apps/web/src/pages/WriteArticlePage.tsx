@@ -32,13 +32,12 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import type { WebArticleDetail } from "@/lib/api";
+import { getIdempotencyToken, type WebArticleDetail } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import {
   useArticle,
   useCategories,
   useCreateArticle,
-  useIdempotencyToken,
   useUpdateArticle,
   useUploadImage,
 } from "@/lib/query/hooks";
@@ -91,7 +90,6 @@ function ArticleForm({ article }: { article?: WebArticleDetail }) {
   const categoriesQuery = useCategories();
   const createArticle = useCreateArticle();
   const updateArticle = useUpdateArticle();
-  const tokenQuery = useIdempotencyToken(!article);
   const uploadImage = useUploadImage();
 
   const {
@@ -181,14 +179,13 @@ function ArticleForm({ article }: { article?: WebArticleDetail }) {
         });
         toast.success(t("saved"));
       } else {
-        if (!tokenQuery.data) return;
-        await createArticle.mutateAsync({ data, idempotencyToken: tokenQuery.data });
+        // asked for at submit time: a token taken when the page opened is dead after ten minutes of writing
+        const idempotencyToken = await getIdempotencyToken();
+        await createArticle.mutateAsync({ data, idempotencyToken });
         toast.success(t("submitted"));
       }
       void navigate(localePath("/articles/me"));
     } catch (err: unknown) {
-      // a failed attempt may already have spent the token
-      if (!article) void tokenQuery.refetch();
       setFormError(err instanceof Error ? err.message : t("error_publish"));
     }
   });
@@ -466,12 +463,7 @@ function ArticleForm({ article }: { article?: WebArticleDetail }) {
           <Button
             type="submit"
             size="lg"
-            disabled={
-              isSubmitting ||
-              createArticle.isPending ||
-              updateArticle.isPending ||
-              (!article && !tokenQuery.data)
-            }
+            disabled={isSubmitting || createArticle.isPending || updateArticle.isPending}
           >
             {isSubmitting || createArticle.isPending || updateArticle.isPending
               ? t("submitting")

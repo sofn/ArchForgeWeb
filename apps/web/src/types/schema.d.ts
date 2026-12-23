@@ -2077,7 +2077,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/web/articles/{id}": {
+    "/web/articles/{slug}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2086,11 +2086,9 @@ export interface paths {
         };
         /** Get article */
         get: operations["getArticle"];
-        /** Update article */
-        put: operations["updateArticle"];
+        put?: never;
         post?: never;
-        /** Delete article */
-        delete: operations["deleteArticle"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2334,6 +2332,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/user/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update article */
+        put: operations["updateArticle"];
+        post?: never;
+        /** Delete article */
+        delete: operations["deleteArticle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/user/change-password": {
         parameters: {
             query?: never;
@@ -2409,6 +2425,10 @@ export interface components {
             /** Format: int32 */
             status: number;
             title: string;
+        };
+        AdminCmsArticlePublishRequest: {
+            /** Format: int64 */
+            version: number;
         };
         AdminCmsArticleRejectRequest: {
             reason: string;
@@ -4389,7 +4409,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCmsArticlePublishRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -7113,7 +7137,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                slug: string;
             };
             cookie?: never;
         };
@@ -7126,56 +7150,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WebArticleDetailResponse"];
-                };
-            };
-            "4XX": components["responses"]["Error"];
-        };
-    };
-    updateArticle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebArticleUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": boolean;
-                };
-            };
-            "4XX": components["responses"]["Error"];
-        };
-    };
-    deleteArticle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": boolean;
                 };
             };
             "4XX": components["responses"]["Error"];
@@ -7506,6 +7480,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WebPageResponseWebArticleSummaryResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    updateArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebArticleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    deleteArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
                 };
             };
             "4XX": components["responses"]["Error"];
