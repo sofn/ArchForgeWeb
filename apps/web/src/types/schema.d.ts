@@ -318,6 +318,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cms/article/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cms/article/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule */
+        post: operations["schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cms/category": {
         parameters: {
             query?: never;
@@ -2298,6 +2332,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/user/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update article */
+        put: operations["updateArticle"];
+        post?: never;
+        /** Delete article */
+        delete: operations["deleteArticle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/user/change-password": {
         parameters: {
             query?: never;
@@ -2374,6 +2426,13 @@ export interface components {
             status: number;
             title: string;
         };
+        AdminCmsArticlePublishRequest: {
+            /** Format: int64 */
+            version: number;
+        };
+        AdminCmsArticleRejectRequest: {
+            reason: string;
+        };
         AdminCmsArticleResponse: {
             /** Format: int64 */
             categoryId: number;
@@ -2388,6 +2447,9 @@ export interface components {
             id: number;
             /** Format: date-time */
             publishTime: string;
+            rejectReason: string;
+            /** Format: date-time */
+            scheduledPublishTime: string;
             slug: string;
             /** Format: int32 */
             status: number;
@@ -2396,6 +2458,12 @@ export interface components {
             title: string;
             /** Format: date-time */
             updateTime: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AdminCmsArticleScheduleRequest: {
+            /** Format: date-time */
+            publishAt: string;
         };
         AdminCmsArticleUpdateRequest: {
             /** Format: int64 */
@@ -2408,6 +2476,8 @@ export interface components {
             slug: string;
             summary?: string;
             title: string;
+            /** Format: int64 */
+            version: number;
         };
         AdminCmsCategoryCreateRequest: {
             name: string;
@@ -2741,13 +2811,6 @@ export interface components {
         };
         ChatMessageRequest: {
             content: string;
-        };
-        ClientVersion: {
-            channel: string;
-            clientVersion: components["schemas"]["Version"];
-            device: string;
-            sdkVersion: components["schemas"]["Version"];
-            udid: string;
         };
         ConfigCreateRequest: {
             configKey: string;
@@ -3408,18 +3471,6 @@ export interface components {
             expires: string;
             refreshToken: string;
         };
-        RequestContext: {
-            /** Format: int32 */
-            app_id: number;
-            client_version: components["schemas"]["ClientVersion"];
-            /** Format: int64 */
-            current_uid: number;
-            ip: string;
-            is_official_app: boolean;
-            officialApp: boolean;
-            platform: string;
-            request_id: string;
-        };
         ResponseResultString: {
             /** Format: int32 */
             code: number;
@@ -3602,11 +3653,14 @@ export interface components {
             description: string;
             /** Format: int64 */
             id: number;
+            ownerName: string;
             status: string;
             statusLabel: string;
             title: string;
             /** Format: int64 */
             uid: number;
+            /** Format: int64 */
+            version: number;
         };
         TaskUpdateRequest: {
             description?: string;
@@ -3615,6 +3669,8 @@ export interface components {
             title: string;
             /** Format: int64 */
             uid?: number;
+            /** Format: int64 */
+            version: number;
         };
         TransitionDTO: {
             enterTransition: string;
@@ -3714,16 +3770,6 @@ export interface components {
             status?: number;
             username?: string;
         };
-        Version: {
-            /** Format: int32 */
-            build: number;
-            /** Format: int32 */
-            major: number;
-            /** Format: int32 */
-            minor: number;
-            /** Format: int32 */
-            revision: number;
-        };
         WebArticleCreateRequest: {
             /** Format: int64 */
             categoryId: number;
@@ -3748,9 +3794,14 @@ export interface components {
             id: number;
             /** Format: date-time */
             publishTime: string;
+            rejectReason: string;
             slug: string;
+            /** Format: int32 */
+            status: number;
             summary: string;
             title: string;
+            /** Format: int64 */
+            version: number;
         };
         WebArticleSummaryResponse: {
             categoryName: string;
@@ -3761,9 +3812,23 @@ export interface components {
             id: number;
             /** Format: date-time */
             publishTime: string;
+            rejectReason: string;
             slug: string;
+            /** Format: int32 */
+            status: number;
             summary: string;
             title: string;
+        };
+        WebArticleUpdateRequest: {
+            /** Format: int64 */
+            categoryId: number;
+            content: string;
+            /** Format: int64 */
+            coverImageFileId?: number;
+            summary?: string;
+            title: string;
+            /** Format: int64 */
+            version: number;
         };
         WebCategoryResponse: {
             /** Format: int64 */
@@ -4344,7 +4409,65 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCmsArticlePublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCmsArticleRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCmsArticleScheduleRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -6566,9 +6689,7 @@ export interface operations {
     };
     list: {
         parameters: {
-            query: {
-                rc: components["schemas"]["RequestContext"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -6643,9 +6764,7 @@ export interface operations {
     };
     create: {
         parameters: {
-            query: {
-                rc: components["schemas"]["RequestContext"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -7361,6 +7480,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WebPageResponseWebArticleSummaryResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    updateArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebArticleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    deleteArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
                 };
             };
             "4XX": components["responses"]["Error"];

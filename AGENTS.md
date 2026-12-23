@@ -110,6 +110,7 @@ apps/web/
 | Credentials live only in HttpOnly cookies; no token in browser storage | `apps/web/eslint.config.mjs`, `apps/web/src/server/bff.test.ts` |
 | Browser code never imports `apps/web/src/server/`; the server imports no npm packages | `apps/web/eslint.config.mjs` |
 | Mutations are same-origin; the proxy forwards only normalized `web/*` paths | `apps/web/src/server/bff.test.ts` |
+| The proxy forwards one client header besides `Content-Type` and the credentials: a UUID-shaped `X-Idempotent-Token` | `apps/web/src/server/bff.test.ts` |
 | Rate limits trust only the socket address unless `TRUSTED_PROXY_HOPS` declares a proxy | `apps/web/src/server/bff.test.ts` |
 | Every upstream call has a timeout and sends `X-Forwarded-For` | `apps/web/src/server/bff.test.ts` |
 | Every inline script carries the per-request CSP nonce | `apps/web/src/server/app.test.ts`, `apps/web/e2e/csp.spec.ts` |

@@ -13,8 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { WebArticleSummary } from "@/lib/api";
 import { formatDateTime } from "@/lib/date";
 import { useI18n } from "@/lib/i18n";
-import { useMyArticles } from "@/lib/query/hooks";
+import { useDeleteArticle, useMyArticles } from "@/lib/query/hooks";
 import { usePreferencesStore } from "@/stores/preferencesStore";
+import { CmsArticleStatus, CmsArticleStatusLabel } from "@/types/enums.generated";
 
 const PAGE_SIZE = 20;
 
@@ -27,6 +28,7 @@ export default function MyArticlesPage() {
   const setViewMode = usePreferencesStore((s) => s.setMyArticlesViewMode);
 
   const query = useMyArticles(page, PAGE_SIZE);
+  const deleteArticle = useDeleteArticle();
   const articles = query.data?.list ?? [];
   const total = query.data?.total ?? 0;
 
@@ -64,13 +66,30 @@ export default function MyArticlesPage() {
       {
         id: "status",
         header: t("common.status"),
-        accessorFn: (row) => (row.publishTime ? "published" : "draft"),
-        cell: ({ row }) =>
-          row.original.publishTime ? (
-            <Badge variant="success">{t("articles.myArticles.publishedHint")}</Badge>
-          ) : (
-            <Badge variant="warning">{t("articles.myArticles.draftHint")}</Badge>
-          ),
+        accessorFn: (row) => row.status,
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-0.5">
+            <Badge
+              className="w-fit"
+              variant={
+                row.original.status === CmsArticleStatus.PUBLISHED
+                  ? "success"
+                  : row.original.status === CmsArticleStatus.REJECTED
+                    ? "destructive"
+                    : "warning"
+              }
+            >
+              {CmsArticleStatusLabel[row.original.status] ?? row.original.status}
+            </Badge>
+            {row.original.status === CmsArticleStatus.REJECTED && row.original.rejectReason && (
+              <span className="text-muted-foreground max-w-xs text-xs">
+                {t("articles.rejectedBecause")}
+                {t("articles.colon")}
+                {row.original.rejectReason}
+              </span>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "publishTime",
@@ -109,12 +128,40 @@ export default function MyArticlesPage() {
               >
                 <Copy className="h-3.5 w-3.5" />
               </Button>
+              {(row.original.status === CmsArticleStatus.DRAFT ||
+                row.original.status === CmsArticleStatus.REJECTED) && (
+                <>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link
+                      to={`${localePath("/write")}?edit=${encodeURIComponent(row.original.slug)}`}
+                    >
+                      {t("articles.edit")}
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={deleteArticle.isPending}
+                    onClick={() => {
+                      if (!window.confirm(t("articles.deleteConfirm"))) return;
+                      deleteArticle
+                        .mutateAsync(row.original.id)
+                        .then(() => toast.success(t("articles.deleted")))
+                        .catch((err: unknown) =>
+                          toast.error(err instanceof Error ? err.message : String(err))
+                        );
+                    }}
+                  >
+                    {t("articles.delete")}
+                  </Button>
+                </>
+              )}
             </div>
           );
         },
       },
     ],
-    [locale, localePath, t]
+    [deleteArticle, locale, localePath, t]
   );
 
   const handlePageChange = (nextPage: number) => {

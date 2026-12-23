@@ -201,6 +201,11 @@
     "colCategory": "分类",
     "colPublished": "发布时间",
     "empty": "未找到符合条件的文章。",
+    "edit": "修改",
+    "delete": "删除",
+    "deleteConfirm": "确认删除这篇文章？",
+    "deleted": "已删除",
+    "rejectedBecause": "退回原因",
     "myArticles": {
       "title": "我的文章",
       "subtitle": "管理您的草稿与已发布作品。草稿在审核发布前仅支持作者本人预览。",
@@ -241,7 +246,9 @@
     "error_insert": "图片插入失败",
     "error_publish": "提交失败",
     "error_file_too_large": "图片大小不能超过 10MB",
-    "error_file_type": "仅支持 JPEG、PNG、WebP、GIF 和 BMP 图片"
+    "error_file_type": "仅支持 JPEG、PNG、WebP、GIF 和 BMP 图片",
+    "saved": "已保存，等待审核",
+    "rejectedBecause": "退回原因"
   },
   "errors": {
     "request_failed": "请求失败",
