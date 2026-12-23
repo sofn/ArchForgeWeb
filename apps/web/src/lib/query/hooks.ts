@@ -2,10 +2,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   changePassword,
   createArticle,
+  deleteArticle,
   forgotPassword,
   getArticle,
   getArticles,
   getCategories,
+  getIdempotencyToken,
   getMetrics,
   getMyArticles,
   getNotices,
@@ -16,8 +18,10 @@ import {
   register,
   resetPassword,
   sendVerificationCode,
+  updateArticle,
   uploadImage,
   type WebArticleCreateRequest,
+  type WebArticleUpdateRequest,
   type WebChangePasswordRequest,
   type WebRegisterRequest,
   type WebResetPasswordRequest,
@@ -103,10 +107,44 @@ export function useMyArticles(currentPage: number, pageSize = 20, enabled = true
   });
 }
 
+/** Fetched when the write form opens; refetch after a failed submit, because a failed attempt may have spent it. */
+export function useIdempotencyToken(enabled = true) {
+  return useQuery({
+    queryKey: ["idempotency-token"],
+    queryFn: getIdempotencyToken,
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useCreateArticle() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: WebArticleCreateRequest) => createArticle(data),
+    mutationFn: (input: { data: WebArticleCreateRequest; idempotencyToken: string }) =>
+      createArticle(input.data, input.idempotencyToken),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["articles"] });
+    },
+  });
+}
+
+export function useUpdateArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: number; data: WebArticleUpdateRequest }) =>
+      updateArticle(input.id, input.data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["articles"] });
+    },
+  });
+}
+
+export function useDeleteArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteArticle(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["articles"] });
     },

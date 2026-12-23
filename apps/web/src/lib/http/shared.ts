@@ -89,9 +89,15 @@ export async function unwrap<T>(
   if (error) {
     throw error instanceof ApiError ? error : new ApiError(String(error), response.status);
   }
-  const envelope = data as { code: number; message?: string; data?: T } | undefined;
+  const envelope = data as
+    { code: number; message?: string; detail?: string; data?: T } | undefined;
   if (!envelope || envelope.code !== 0) {
-    throw new ApiError(envelope?.message || "Request failed", response.status, envelope?.code);
+    // a business rule answers HTTP 200 with a ProblemDetail-shaped body: the reason is in `detail`
+    throw new ApiError(
+      envelope?.message || envelope?.detail || "Request failed",
+      response.status,
+      envelope?.code
+    );
   }
   return envelope.data as T;
 }

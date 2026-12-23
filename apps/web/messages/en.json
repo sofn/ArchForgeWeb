@@ -201,6 +201,11 @@
     "colCategory": "Category",
     "colPublished": "Published",
     "empty": "No articles match your current filter.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this article?",
+    "deleted": "Deleted",
+    "rejectedBecause": "Sent back because",
     "myArticles": {
       "title": "My Articles",
       "subtitle": "Track your drafts and published stories. Drafts remain privately previewable until approved.",
@@ -241,7 +246,9 @@
     "error_insert": "Image insert failed",
     "error_publish": "Submission failed",
     "error_file_too_large": "Image size exceeds 10MB limit",
-    "error_file_type": "Only JPEG, PNG, WebP, GIF, and BMP images are allowed"
+    "error_file_type": "Only JPEG, PNG, WebP, GIF, and BMP images are allowed",
+    "saved": "Saved, waiting for review",
+    "rejectedBecause": "Sent back because"
   },
   "errors": {
     "request_failed": "Request failed",

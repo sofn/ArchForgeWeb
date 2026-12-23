@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, setAuthExpiredHandler } from "./client";
+import { api, setAuthExpiredHandler, unwrap } from "./client";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -54,6 +54,25 @@ describe("browser http client (BFF proxy architecture)", () => {
       message: "boom",
     });
     expect(vi.fn()).not.toHaveBeenCalled();
+  });
+
+  it("shows the backend's reason for a business failure answered with HTTP 200", async () => {
+    // server-web answers a business rule (stale version, spent idempotency token) with HTTP 200 and a
+    // ProblemDetail-shaped body: the reason is in `detail`, there is no `message`.
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        title: "Business Error",
+        status: 200,
+        detail: "文章已被其他人修改",
+        code: 10506,
+      })
+    );
+
+    await expect(unwrap(api.GET(PROFILE_PATH, { baseUrl: TEST_BASE }))).rejects.toMatchObject({
+      message: "文章已被其他人修改",
+      code: 10506,
+    });
   });
 
   it("forwards request bodies (e.g. article creation)", async () => {

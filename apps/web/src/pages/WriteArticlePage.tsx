@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Markdown } from "@/components/shared/Markdown";
 import { Alert } from "@/components/ui/alert";
@@ -30,11 +30,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import type { WebArticleDetail } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { useCategories, useCreateArticle, useUploadImage } from "@/lib/query/hooks";
+import {
+  useArticle,
+  useCategories,
+  useCreateArticle,
+  useIdempotencyToken,
+  useUpdateArticle,
+  useUploadImage,
+} from "@/lib/query/hooks";
 import { writeArticleSchema, type WriteArticleValues } from "@/lib/validation/article";
 import { usePreferencesStore } from "@/stores/preferencesStore";
+import { CmsArticleStatus } from "@/types/enums.generated";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -46,11 +56,30 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 export default function WriteArticlePage() {
+  // /write creates; /write?edit=<slug> edits the author's own draft or rejected article
+  const [searchParams] = useSearchParams();
+  const slug = searchParams.get("edit");
+  const articleQuery = useArticle(slug ?? "");
+  if (slug && articleQuery.isPending) return <Skeleton className="h-96 w-full rounded-2xl" />;
+  if (slug && !articleQuery.data) {
+    return <Alert variant="destructive">{articleQuery.error?.message}</Alert>;
+  }
+  // key: the form reads its initial values once, so it must remount when the article arrives
+  return (
+    <ArticleForm
+      key={articleQuery.data?.id ?? "new"}
+      article={slug ? articleQuery.data : undefined}
+    />
+  );
+}
+
+/** The write form. With an `article` it edits the author's own draft or rejected article. */
+function ArticleForm({ article }: { article?: WebArticleDetail }) {
   const { t, localePath } = useI18n("write");
   const navigate = useNavigate();
 
-  const [coverFileId, setCoverFileId] = useState<number | null>(null);
-  const [coverPreview, setCoverPreview] = useState("");
+  const [coverFileId, setCoverFileId] = useState<number | null>(article?.coverImageFileId ?? null);
+  const [coverPreview, setCoverPreview] = useState(article?.coverImageUrl ?? "");
   const [formError, setFormError] = useState("");
 
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -61,6 +90,8 @@ export default function WriteArticlePage() {
 
   const categoriesQuery = useCategories();
   const createArticle = useCreateArticle();
+  const updateArticle = useUpdateArticle();
+  const tokenQuery = useIdempotencyToken(!article);
   const uploadImage = useUploadImage();
 
   const {
@@ -72,7 +103,12 @@ export default function WriteArticlePage() {
     formState: { errors, isSubmitting },
   } = useForm<WriteArticleValues>({
     resolver: zodResolver(writeArticleSchema),
-    defaultValues: { title: "", categoryId: "", summary: "", content: "" },
+    defaultValues: {
+      title: article?.title ?? "",
+      categoryId: article?.categoryId ? String(article.categoryId) : "",
+      summary: article?.summary ?? "",
+      content: article?.content ?? "",
+    },
   });
 
   const contentValue = useWatch({ control, name: "content" }) ?? "";
@@ -130,17 +166,29 @@ export default function WriteArticlePage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError("");
+    const data = {
+      categoryId: Number(values.categoryId),
+      title: values.title,
+      summary: values.summary,
+      content: values.content,
+      coverImageFileId: coverFileId ?? undefined,
+    };
     try {
-      await createArticle.mutateAsync({
-        categoryId: Number(values.categoryId),
-        title: values.title,
-        summary: values.summary,
-        content: values.content,
-        coverImageFileId: coverFileId ?? undefined,
-      });
-      toast.success(t("submitted"));
+      if (article) {
+        await updateArticle.mutateAsync({
+          id: article.id,
+          data: { ...data, version: article.version },
+        });
+        toast.success(t("saved"));
+      } else {
+        if (!tokenQuery.data) return;
+        await createArticle.mutateAsync({ data, idempotencyToken: tokenQuery.data });
+        toast.success(t("submitted"));
+      }
       void navigate(localePath("/articles/me"));
     } catch (err: unknown) {
+      // a failed attempt may already have spent the token
+      if (!article) void tokenQuery.refetch();
       setFormError(err instanceof Error ? err.message : t("error_publish"));
     }
   });
@@ -181,6 +229,12 @@ export default function WriteArticlePage() {
       </div>
 
       {formError && <Alert variant="destructive">{formError}</Alert>}
+
+      {article?.status === CmsArticleStatus.REJECTED && article.rejectReason && (
+        <Alert variant="destructive">
+          {t("rejectedBecause")}：{article.rejectReason}
+        </Alert>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-6">
         <Card>
@@ -409,8 +463,19 @@ export default function WriteArticlePage() {
           >
             {t("cancel")}
           </Button>
-          <Button type="submit" size="lg" disabled={isSubmitting || createArticle.isPending}>
-            {isSubmitting || createArticle.isPending ? t("submitting") : t("submit")}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={
+              isSubmitting ||
+              createArticle.isPending ||
+              updateArticle.isPending ||
+              (!article && !tokenQuery.data)
+            }
+          >
+            {isSubmitting || createArticle.isPending || updateArticle.isPending
+              ? t("submitting")
+              : t("submit")}
           </Button>
         </div>
       </form>
