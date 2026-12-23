@@ -2084,29 +2084,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get article */
+        get: operations["getArticle"];
         /** Update article */
         put: operations["updateArticle"];
         post?: never;
         /** Delete article */
         delete: operations["deleteArticle"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/web/articles/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get article */
-        get: operations["getArticle"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7124,6 +7108,29 @@ export interface operations {
             "4XX": components["responses"]["Error"];
         };
     };
+    getArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WebArticleDetailResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
     updateArticle: {
         parameters: {
             query?: never;
@@ -7169,29 +7176,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": boolean;
-                };
-            };
-            "4XX": components["responses"]["Error"];
-        };
-    };
-    getArticle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["WebArticleDetailResponse"];
                 };
             };
             "4XX": components["responses"]["Error"];

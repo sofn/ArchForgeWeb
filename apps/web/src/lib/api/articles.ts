@@ -36,7 +36,9 @@ export async function getMyArticles(
 }
 
 export async function getArticle(slug: string): Promise<WebArticleDetail> {
-  return unwrap<WebArticleDetail>(api.GET("/web/articles/{slug}", { params: { path: { slug } } }));
+  return unwrap<WebArticleDetail>(
+    api.GET("/web/articles/{id}", { params: { path: { id: slug } } })
+  );
 }
 
 /** A one-time token; the backend spends it on the first POST that carries it. */
