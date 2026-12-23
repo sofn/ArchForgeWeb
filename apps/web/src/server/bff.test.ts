@@ -518,6 +518,41 @@ describe("BFF auth and proxy success paths", () => {
     expect(receivedType).toBe("application/json");
   });
 
+  it("forwards a well-formed idempotency token to the backend and no other client header", async () => {
+    const seen: Record<string, string>[] = [];
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push((init?.headers ?? {}) as Record<string, string>);
+      return new Response(JSON.stringify({ code: 0, data: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const send = async (token: string) => {
+      const ctx = createMockReqRes({
+        method: "POST",
+        url: "/api/proxy/web/articles",
+        headers: {
+          "content-type": "application/json",
+          cookie: "token=tok",
+          origin: "http://localhost:3000",
+          "x-idempotent-token": token,
+          "x-evil": "1",
+        },
+        body: JSON.stringify({ title: "t" }),
+      });
+      await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+      expect(ctx.getStatus()).toBe(200);
+    };
+
+    await send("3f2b8c1e-9a4d-4e6f-8b7a-0c1d2e3f4a5b");
+    await send("not-a-uuid");
+
+    expect(seen[0]?.["X-Idempotent-Token"]).toBe("3f2b8c1e-9a4d-4e6f-8b7a-0c1d2e3f4a5b");
+    expect(seen[0]?.["x-evil"]).toBeUndefined();
+    expect(seen[1]?.["X-Idempotent-Token"]).toBeUndefined();
+  });
+
   it("keeps the rss feed usable when the backend is unreachable", async () => {
     globalThis.fetch = vi.fn(async () => {
       throw new TypeError("fetch failed");

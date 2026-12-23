@@ -47,6 +47,7 @@ export const CmsArticleStatus = {
   DRAFT: 0,
   PUBLISHED: 1,
   OFFLINE: 2,
+  REJECTED: 3,
 } as const;
 
 export type CmsArticleStatus = (typeof CmsArticleStatus)[keyof typeof CmsArticleStatus];
@@ -55,6 +56,23 @@ export const CmsArticleStatusLabel: Record<number, string> = {
   0: "草稿",
   1: "已发布",
   2: "已下线",
+  3: "已退回",
+};
+
+export const TaskStatus = {
+  CREATED: "CREATED",
+  IN_PROGRESS: "IN_PROGRESS",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+} as const;
+
+export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
+
+export const TaskStatusLabel: Record<string, string> = {
+  CREATED: "待处理",
+  IN_PROGRESS: "进行中",
+  COMPLETED: "已完成",
+  CANCELLED: "已取消",
 };
 
 export const NoticeTypeEnum = {

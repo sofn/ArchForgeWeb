@@ -710,6 +710,12 @@ export async function handleBffRequest(
     const contentType = headerString(req.headers["content-type"]);
     if (contentType) headers["Content-Type"] = contentType;
     if (token) headers[tokenName] = buildAuthHeader(token, tokenName);
+    // The one extra client header the proxy lets through: a one-time token for a retry-safe create
+    // (server-web @Idempotent). Only a UUID-shaped value, so it cannot smuggle anything else.
+    const idempotencyToken = headerString(req.headers["x-idempotent-token"]);
+    if (idempotencyToken && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(idempotencyToken)) {
+      headers["X-Idempotent-Token"] = idempotencyToken;
+    }
 
     const targetUrl = new URL(`/${normalized.encodedPath}${url.search}`, API_BASE);
     if (targetUrl.origin !== API_ORIGIN) {
