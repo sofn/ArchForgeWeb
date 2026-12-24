@@ -21,13 +21,13 @@ export interface MockReqRes {
 
 export function createMockReqRes(opts: MockReqResOptions): MockReqRes {
   const req = new EventEmitter() as IncomingMessage & {
-    [Symbol.asyncIterator]: () => AsyncGenerator<Buffer, void, unknown>;
+    [Symbol.asyncIterator]: () => AsyncGenerator<Buffer, undefined, unknown>;
   };
   req.method = opts.method ?? "GET";
   req.url = opts.url;
   req.headers = { host: "localhost:3000", ...opts.headers };
   req.socket = { remoteAddress: opts.remoteAddress ?? "127.0.0.1" } as IncomingMessage["socket"];
-  req[Symbol.asyncIterator] = async function* () {
+  req[Symbol.asyncIterator] = async function* (): AsyncGenerator<Buffer, undefined, unknown> {
     if (opts.body !== undefined) {
       yield Buffer.isBuffer(opts.body) ? opts.body : Buffer.from(opts.body, "utf8");
     }
