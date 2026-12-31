@@ -28,10 +28,24 @@ jobs:
           fetch-depth: 0
 
       # Contract source and sibling context for repo-context.test.ts
+      - name: Select the reviewed backend contract
+        id: contract
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          ref=main
+          if [ "$EVENT_NAME" = pull_request ]; then
+            ref=$(cat ArchForgeWeb/.github/backend-contract-ref)
+            [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - name: Checkout ArchForge (contract source)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/ArchForge
+          ref: ${{ steps.contract.outputs.ref }}
           path: ArchForge
 
       - name: Setup pnpm
@@ -103,6 +117,7 @@ jobs:
           docker run -d --name web -p 127.0.0.1:3210:3000 archforge-web:ci
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3210/healthz >/dev/null 2>&1; then break; fi
+            if [ $((i % 10)) -eq 0 ]; then echo "Waiting for web image ($i/60 probes)"; fi
             sleep 1
           done
           body=$(curl -fsS http://127.0.0.1:3210/healthz)
