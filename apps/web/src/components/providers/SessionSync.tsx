@@ -4,7 +4,7 @@ import { setAuthExpiredHandler } from "@/lib/http/client";
 import { ApiError } from "@/lib/http/errors";
 import { useI18n } from "@/lib/i18n";
 import { useProfile } from "@/lib/query/hooks";
-import { isPublicPath } from "@/lib/routes";
+import { isPublicPath, stripLocale } from "@/lib/routes";
 import { useAuthStore } from "@/stores/authStore";
 import { applyThemeToDocument, usePreferencesStore } from "@/stores/preferencesStore";
 
@@ -53,13 +53,17 @@ export function SessionSync() {
   }, [authenticated, profileQuery.data, setUser]);
 
   useEffect(() => {
-    const passwordPath = localePath("/change-password");
+    // ProtectedRoute and the login/register pages own redirects for their own routes;
+    // handle only public content paths here so a single navigation runs per location.
+    const barePath = stripLocale(location.pathname.replace(/\/$/, ""));
     if (
       authenticated &&
       passwordChangeRequired &&
-      location.pathname.replace(/\/$/, "") !== passwordPath
+      isPublicPath(location.pathname) &&
+      barePath !== "/login" &&
+      barePath !== "/register"
     ) {
-      void navigate(passwordPath, { replace: true });
+      void navigate(localePath("/change-password"), { replace: true });
     }
   }, [authenticated, passwordChangeRequired, location.pathname, localePath, navigate]);
 

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { SessionSync } from "@/components/providers/SessionSync";
 import { useAuthStore } from "@/stores/authStore";
 import { createReactHarness, type ReactHarness } from "@/test/react-harness";
@@ -29,8 +30,10 @@ function renderSessionSync(harness: ReactHarness, queryClient: QueryClient, init
         <LocationProbe />
         <Routes>
           <Route path="/:locale" element={<Outlet />}>
-            <Route path="profile" element={<div>profile-marker</div>} />
-            <Route path="change-password" element={<div>change-password-marker</div>} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="profile" element={<div>profile-marker</div>} />
+              <Route path="change-password" element={<div>change-password-marker</div>} />
+            </Route>
             <Route index element={<div>home-marker</div>} />
           </Route>
         </Routes>
