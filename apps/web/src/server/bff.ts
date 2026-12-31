@@ -129,6 +129,61 @@ function sendRedirect(
 
 const AUTH_BODY_BYTES = 64 * 1024;
 
+interface UpstreamAuthData {
+  accessToken?: string;
+  tokenName?: string;
+  refreshToken?: string;
+  userId?: number;
+  username?: string;
+  nickname?: string;
+  avatar?: string;
+  passwordChangeRequired?: boolean;
+}
+
+interface UpstreamAuthEnvelope {
+  code?: number;
+  message?: string;
+  detail?: string;
+  data?: UpstreamAuthData;
+}
+
+function safeAuthUserPayload(data: UpstreamAuthData) {
+  return {
+    userId: data.userId,
+    username: data.username,
+    nickname: data.nickname,
+    avatar: data.avatar,
+    passwordChangeRequired: data.passwordChangeRequired === true,
+  };
+}
+
+async function sendUpstreamAuthResult(
+  res: ServerResponse,
+  upstream: Response,
+  opts: { failureStatus: number; failureMessage: string; isSecureCookie: boolean }
+): Promise<void> {
+  const json = (await upstream.json().catch(() => null)) as UpstreamAuthEnvelope | null;
+  if (!json || json.code !== 0 || !json.data?.accessToken) {
+    sendJson(res, upstream.ok ? opts.failureStatus : upstream.status, {
+      code: json?.code ?? upstream.status,
+      message: json?.message ?? json?.detail ?? opts.failureMessage,
+    });
+    return;
+  }
+  const { accessToken, tokenName, refreshToken } = json.data;
+  sendJson(
+    res,
+    200,
+    { code: 0, message: "ok", data: safeAuthUserPayload(json.data) },
+    {
+      "Set-Cookie": buildSetAuthCookies(
+        { accessToken, tokenName, refreshToken },
+        opts.isSecureCookie
+      ),
+    }
+  );
+}
+
 async function readBody(req: IncomingMessage, maxBytes: number = MAX_BODY_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -483,51 +538,11 @@ export async function handleBffRequest(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: body.username, password: body.password }),
       });
-      const json = (await upstream.json().catch(() => null)) as {
-        code?: number;
-        message?: string;
-        detail?: string;
-        data?: {
-          accessToken?: string;
-          tokenName?: string;
-          refreshToken?: string;
-          userId?: number;
-          username?: string;
-          nickname?: string;
-          avatar?: string;
-          passwordChangeRequired?: boolean;
-        };
-      } | null;
-      if (!json || json.code !== 0 || !json.data?.accessToken) {
-        sendJson(res, upstream.ok ? 401 : upstream.status, {
-          code: json?.code ?? upstream.status,
-          message: json?.message ?? json?.detail ?? "Login failed",
-        });
-        return true;
-      }
-      const { accessToken, tokenName, refreshToken, userId, username, nickname, avatar } =
-        json.data;
-      sendJson(
-        res,
-        200,
-        {
-          code: 0,
-          message: "ok",
-          data: {
-            userId,
-            username,
-            nickname,
-            avatar,
-            passwordChangeRequired: json.data.passwordChangeRequired === true,
-          },
-        },
-        {
-          "Set-Cookie": buildSetAuthCookies(
-            { accessToken, tokenName, refreshToken },
-            isSecureCookie
-          ),
-        }
-      );
+      await sendUpstreamAuthResult(res, upstream, {
+        failureStatus: 401,
+        failureMessage: "Login failed",
+        isSecureCookie,
+      });
       return true;
     } catch (err) {
       sendJson(res, upstreamFailureStatus(err), {
@@ -568,51 +583,11 @@ export async function handleBffRequest(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = (await upstream.json().catch(() => null)) as {
-        code?: number;
-        message?: string;
-        detail?: string;
-        data?: {
-          accessToken?: string;
-          tokenName?: string;
-          refreshToken?: string;
-          userId?: number;
-          username?: string;
-          nickname?: string;
-          avatar?: string;
-          passwordChangeRequired?: boolean;
-        };
-      } | null;
-      if (!json || json.code !== 0 || !json.data?.accessToken) {
-        sendJson(res, upstream.ok ? 400 : upstream.status, {
-          code: json?.code ?? upstream.status,
-          message: json?.message ?? json?.detail ?? "Registration failed",
-        });
-        return true;
-      }
-      const { accessToken, tokenName, refreshToken, userId, username, nickname, avatar } =
-        json.data;
-      sendJson(
-        res,
-        200,
-        {
-          code: 0,
-          message: "ok",
-          data: {
-            userId,
-            username,
-            nickname,
-            avatar,
-            passwordChangeRequired: json.data.passwordChangeRequired === true,
-          },
-        },
-        {
-          "Set-Cookie": buildSetAuthCookies(
-            { accessToken, tokenName, refreshToken },
-            isSecureCookie
-          ),
-        }
-      );
+      await sendUpstreamAuthResult(res, upstream, {
+        failureStatus: 400,
+        failureMessage: "Registration failed",
+        isSecureCookie,
+      });
       return true;
     } catch (err) {
       sendJson(res, upstreamFailureStatus(err), {

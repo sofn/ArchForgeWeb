@@ -755,34 +755,45 @@ describe("BFF password lifecycle", () => {
     vi.restoreAllMocks();
   });
 
-  it("persists passwordChangeRequired in login JSON without exposing tokens", async () => {
-    globalThis.fetch = vi.fn(async () => {
-      return new Response(
-        JSON.stringify({
-          code: 0,
-          data: {
-            accessToken: "restricted-access",
-            tokenName: "Authorization",
-            refreshToken: "restricted-refresh",
-            userId: 11,
-            username: "erin",
-            nickname: "Erin",
-            avatar: "",
-            passwordChangeRequired: true,
-          },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }) as typeof fetch;
+  function envelopeResponse(data: Record<string, unknown>, status = 200): Response {
+    return new Response(JSON.stringify(status === 200 ? { code: 0, data } : data), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 
+  function stubUpstreamJson(payload: Record<string, unknown>, status = 200): void {
+    globalThis.fetch = vi.fn(async () => envelopeResponse(payload, status)) as typeof fetch;
+  }
+
+  async function postAuth(path: string, body: unknown, remoteAddress: string) {
     const ctx = createMockReqRes({
       method: "POST",
-      url: "/api/auth/login",
+      url: path,
       headers: { "content-type": "application/json" },
-      remoteAddress: "203.0.113.91",
-      body: JSON.stringify({ username: "erin", password: "OldPassw0rd" }),
+      remoteAddress,
+      body: JSON.stringify(body),
     });
     await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    return ctx;
+  }
+
+  it("persists passwordChangeRequired in login JSON without exposing tokens", async () => {
+    stubUpstreamJson({
+      accessToken: "restricted-access",
+      tokenName: "Authorization",
+      refreshToken: "restricted-refresh",
+      userId: 11,
+      username: "erin",
+      nickname: "Erin",
+      avatar: "",
+      passwordChangeRequired: true,
+    });
+    const ctx = await postAuth(
+      "/api/auth/login",
+      { username: "erin", password: "OldPassw0rd" },
+      "203.0.113.91"
+    );
     expect(ctx.getStatus()).toBe(200);
     expect(ctx.getJson()).toEqual({
       code: 0,
@@ -801,36 +812,44 @@ describe("BFF password lifecycle", () => {
   });
 
   it("returns passwordChangeRequired=false in register response when omitted by backend", async () => {
-    globalThis.fetch = vi.fn(async () => {
-      return new Response(
-        JSON.stringify({
-          code: 0,
-          data: {
-            accessToken: "reg-access",
-            refreshToken: "reg-refresh",
-            userId: 12,
-            username: "frank",
-            nickname: "F",
-            avatar: "",
-          },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }) as typeof fetch;
-
-    const ctx = createMockReqRes({
-      method: "POST",
-      url: "/api/auth/register",
-      headers: { "content-type": "application/json" },
-      remoteAddress: "203.0.113.92",
-      body: JSON.stringify({ email: "f@example.com", password: "Password1", code: "123456" }),
+    stubUpstreamJson({
+      accessToken: "reg-access",
+      refreshToken: "reg-refresh",
+      userId: 12,
+      username: "frank",
+      nickname: "F",
+      avatar: "",
     });
-    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    const ctx = await postAuth(
+      "/api/auth/register",
+      { email: "f@example.com", password: "Password1", code: "123456" },
+      "203.0.113.92"
+    );
     expect(ctx.getStatus()).toBe(200);
     expect(ctx.getJson()).toMatchObject({
       code: 0,
       data: { userId: 12, passwordChangeRequired: false },
     });
+  });
+
+  it("uses realm-specific fallback messages when upstream auth responses omit a message", async () => {
+    stubUpstreamJson({ code: 999 }, 400);
+    const registerFailed = await postAuth(
+      "/api/auth/register",
+      { email: "x@example.com", password: "Password1", code: "1234" },
+      "203.0.113.93"
+    );
+    expect(registerFailed.getStatus()).toBe(400);
+    expect(registerFailed.getJson()).toMatchObject({ code: 999, message: "Registration failed" });
+
+    stubUpstreamJson({}, 200);
+    const loginFailed = await postAuth(
+      "/api/auth/login",
+      { username: "x", password: "Password1" },
+      "203.0.113.94"
+    );
+    expect(loginFailed.getStatus()).toBe(401);
+    expect(loginFailed.getJson()).toMatchObject({ message: "Login failed" });
   });
 
   it("clears all auth cookies on confirmed change-password success and not on failure", async () => {

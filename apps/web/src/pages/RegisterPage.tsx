@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { authLandingPath, restrictedLandingGuard } from "@/lib/password-lifecycle";
 import { useRegisterMutation, useSendVerificationCodeMutation } from "@/lib/query/hooks";
 import { registerSchema, sendCodeSchema, type RegisterValues } from "@/lib/validation/auth";
 import { useAuthStore } from "@/stores/authStore";
@@ -70,18 +71,16 @@ export default function RegisterPage() {
       });
       setSession(user);
       toast.success(t("success"));
-      void navigate(
-        user.passwordChangeRequired ? localePath("/change-password") : localePath("/"),
-        { replace: true }
-      );
+      void navigate(authLandingPath(user.passwordChangeRequired, localePath("/"), localePath), {
+        replace: true,
+      });
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }
   });
 
-  if (authenticated && passwordChangeRequired) {
-    return <Navigate to={localePath("/change-password")} replace />;
-  }
+  const restrictedGuard = restrictedLandingGuard(authenticated, passwordChangeRequired, localePath);
+  if (restrictedGuard) return restrictedGuard;
 
   return (
     <Card className="border-border/80 shadow-sm">

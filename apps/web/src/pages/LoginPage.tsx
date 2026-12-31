@@ -2,13 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { authLandingPath, restrictedLandingGuard } from "@/lib/password-lifecycle";
 import { useLoginMutation } from "@/lib/query/hooks";
 import { safeInternalPath } from "@/lib/routes";
 import { loginSchema, type LoginValues } from "@/lib/validation/auth";
@@ -42,7 +43,7 @@ export default function LoginPage() {
       setSession(user);
       const target = safeInternalPath(searchParams.get("from"));
       void navigate(
-        user.passwordChangeRequired ? localePath("/change-password") : (target ?? localePath("/")),
+        authLandingPath(user.passwordChangeRequired, target ?? localePath("/"), localePath),
         { replace: true }
       );
     } catch (err: unknown) {
@@ -50,9 +51,8 @@ export default function LoginPage() {
     }
   });
 
-  if (authenticated && passwordChangeRequired) {
-    return <Navigate to={localePath("/change-password")} replace />;
-  }
+  const restrictedGuard = restrictedLandingGuard(authenticated, passwordChangeRequired, localePath);
+  if (restrictedGuard) return restrictedGuard;
 
   return (
     <Card className="border-border/80 shadow-sm">
