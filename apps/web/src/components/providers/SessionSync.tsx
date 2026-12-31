@@ -20,6 +20,7 @@ export function SessionSync() {
   const navigate = useNavigate();
 
   const authenticated = useAuthStore((s) => s.authenticated);
+  const passwordChangeRequired = useAuthStore((s) => s.user?.passwordChangeRequired === true);
   const setUser = useAuthStore((s) => s.setUser);
   const clearSession = useAuthStore((s) => s.clearSession);
   const theme = usePreferencesStore((s) => s.theme);
@@ -40,15 +41,27 @@ export function SessionSync() {
   }, [theme]);
 
   useEffect(() => {
-    if (profileQuery.data) {
+    if (authenticated && profileQuery.data) {
       setUser({
         userId: profileQuery.data.userId,
         username: profileQuery.data.username,
         nickname: profileQuery.data.nickname,
         avatar: profileQuery.data.avatar,
+        passwordChangeRequired: profileQuery.data.passwordChangeRequired === true,
       });
     }
-  }, [profileQuery.data, setUser]);
+  }, [authenticated, profileQuery.data, setUser]);
+
+  useEffect(() => {
+    const passwordPath = localePath("/change-password");
+    if (
+      authenticated &&
+      passwordChangeRequired &&
+      location.pathname.replace(/\/$/, "") !== passwordPath
+    ) {
+      void navigate(passwordPath, { replace: true });
+    }
+  }, [authenticated, passwordChangeRequired, location.pathname, localePath, navigate]);
 
   // Only treat an explicit 401 (after proxy single-flight refresh failed) as an expired session.
   const isUnauthorized =

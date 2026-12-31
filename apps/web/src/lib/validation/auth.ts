@@ -3,7 +3,10 @@ import { z } from "zod";
 export const passwordSchema = z
   .string()
   .min(8)
-  .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/);
+  .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/)
+  .refine((value) => new TextEncoder().encode(value).length <= 72, {
+    message: "password_too_long",
+  });
 
 export const loginSchema = z.object({
   username: z.string().min(1),

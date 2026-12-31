@@ -176,7 +176,10 @@
     "cancel": "取消",
     "save": "保存修改",
     "saving": "保存中...",
-    "error_failed": "修改失败"
+    "error_failed": "修改失败",
+    "required": "首次登录、密码重置或密码过期后，须先修改密码才能继续。",
+    "logout": "退出登录",
+    "error_too_long": "密码最长不能超过 72 字节"
   },
   "notifications": {
     "title": "通知与操作日志",

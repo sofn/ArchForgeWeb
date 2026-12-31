@@ -17,7 +17,8 @@ import type {
  */
 
 /** What login/register hand back to the SPA (no tokens). */
-export type LoginUser = Pick<WebLoginResponse, "userId" | "username" | "nickname" | "avatar">;
+export type LoginUser = Pick<WebLoginResponse, "userId" | "username" | "nickname" | "avatar"> &
+  Partial<Pick<WebLoginResponse, "passwordChangeRequired">>;
 
 async function postAuthRoute<T>(path: string, body?: unknown): Promise<T> {
   let res: Response;

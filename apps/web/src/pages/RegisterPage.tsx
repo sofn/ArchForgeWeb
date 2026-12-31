@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ export default function RegisterPage() {
   const { t, localePath } = useI18n("register");
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
+  const authenticated = useAuthStore((s) => s.authenticated);
+  const passwordChangeRequired = useAuthStore((s) => s.user?.passwordChangeRequired === true);
 
   const registerMutation = useRegisterMutation();
   const sendCodeMutation = useSendVerificationCodeMutation();
@@ -68,11 +70,18 @@ export default function RegisterPage() {
       });
       setSession(user);
       toast.success(t("success"));
-      void navigate(localePath("/"), { replace: true });
+      void navigate(
+        user.passwordChangeRequired ? localePath("/change-password") : localePath("/"),
+        { replace: true }
+      );
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }
   });
+
+  if (authenticated && passwordChangeRequired) {
+    return <Navigate to={localePath("/change-password")} replace />;
+  }
 
   return (
     <Card className="border-border/80 shadow-sm">

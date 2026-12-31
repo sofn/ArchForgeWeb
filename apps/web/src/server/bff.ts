@@ -495,6 +495,7 @@ export async function handleBffRequest(
           username?: string;
           nickname?: string;
           avatar?: string;
+          passwordChangeRequired?: boolean;
         };
       } | null;
       if (!json || json.code !== 0 || !json.data?.accessToken) {
@@ -509,7 +510,17 @@ export async function handleBffRequest(
       sendJson(
         res,
         200,
-        { code: 0, message: "ok", data: { userId, username, nickname, avatar } },
+        {
+          code: 0,
+          message: "ok",
+          data: {
+            userId,
+            username,
+            nickname,
+            avatar,
+            passwordChangeRequired: json.data.passwordChangeRequired === true,
+          },
+        },
         {
           "Set-Cookie": buildSetAuthCookies(
             { accessToken, tokenName, refreshToken },
@@ -569,6 +580,7 @@ export async function handleBffRequest(
           username?: string;
           nickname?: string;
           avatar?: string;
+          passwordChangeRequired?: boolean;
         };
       } | null;
       if (!json || json.code !== 0 || !json.data?.accessToken) {
@@ -583,7 +595,17 @@ export async function handleBffRequest(
       sendJson(
         res,
         200,
-        { code: 0, message: "ok", data: { userId, username, nickname, avatar } },
+        {
+          code: 0,
+          message: "ok",
+          data: {
+            userId,
+            username,
+            nickname,
+            avatar,
+            passwordChangeRequired: json.data.passwordChangeRequired === true,
+          },
+        },
         {
           "Set-Cookie": buildSetAuthCookies(
             { accessToken, tokenName, refreshToken },
@@ -765,6 +787,23 @@ export async function handleBffRequest(
         res.setHeader("Set-Cookie", buildSetAuthCookies(rotated, isSecureCookie));
       }
       const responseBuffer = Buffer.from(await upstream.arrayBuffer());
+      if (
+        method === "POST" &&
+        normalized.normalizedPath === "web/user/change-password" &&
+        upstream.ok
+      ) {
+        try {
+          const result = JSON.parse(responseBuffer.toString("utf8")) as {
+            code?: number;
+            data?: unknown;
+          };
+          if (result.code === 0 && result.data === true) {
+            res.setHeader("Set-Cookie", buildClearAuthCookies(isSecureCookie));
+          }
+        } catch {
+          // Preserve an unparseable upstream response; it cannot confirm a password change.
+        }
+      }
       res.end(responseBuffer);
       return true;
     } catch (err) {

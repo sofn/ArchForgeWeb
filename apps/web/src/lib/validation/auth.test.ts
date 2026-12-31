@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginSchema, passwordSchema, registerSchema } from "./auth";
+import { changePasswordSchema, loginSchema, passwordSchema, registerSchema } from "./auth";
 
 describe("passwordSchema", () => {
   it("rejects short or weak passwords", () => {
@@ -32,5 +32,25 @@ describe("registerSchema", () => {
     expect(registerSchema.safeParse({ ...base, email: "bad" }).success).toBe(false);
     expect(registerSchema.safeParse({ ...base, confirmPassword: "Other1aa" }).success).toBe(false);
     expect(registerSchema.safeParse({ ...base, code: "" }).success).toBe(false);
+  });
+});
+
+describe("changePasswordSchema byte bound", () => {
+  it("enforces bcrypt 72-byte UTF-8 limit and confirmation match", () => {
+    const base = {
+      oldPassword: "OldPassw0rd",
+      newPassword: "A".repeat(70) + "a1",
+      confirmPassword: "",
+    };
+    expect(
+      changePasswordSchema.safeParse({ ...base, confirmPassword: base.newPassword }).success
+    ).toBe(true);
+    const overBytes = { ...base, newPassword: `Aa1${"é".repeat(35)}`, confirmPassword: "" };
+    const parsed = changePasswordSchema.safeParse({
+      ...overBytes,
+      confirmPassword: overBytes.newPassword,
+    });
+    expect(parsed.success).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...base, newPassword: "short1" }).success).toBe(false);
   });
 });

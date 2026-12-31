@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/auth/totp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 完成管理员双重验证 */
+        post: operations["verifyTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/chat/config": {
         parameters: {
             query?: never;
@@ -896,6 +913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/meta-table/designer/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 获取设计期元表格列表（含已停用定义） */
+        post: operations["listDefinitions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/meta-table/import": {
         parameters: {
             query?: never;
@@ -1046,6 +1080,23 @@ export interface paths {
         put?: never;
         /** 删除元表格数据 */
         post: operations["deleteData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/meta-table/{tableCode}/definition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取设计期元表格定义（含已停用定义） */
+        get: operations["definition"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2059,6 +2110,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/user/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/user/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/user/totp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable */
+        post: operations["disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/user/totp/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate recovery codes */
+        post: operations["rotateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/user/totp/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setup */
+        post: operations["setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/user/update": {
         parameters: {
             query?: never;
@@ -2868,6 +3004,7 @@ export interface components {
             cron: string;
         };
         CurrentLoginUserResponse: {
+            passwordChangeRequired: boolean;
             permissions: string[];
             roleKey: string;
             userInfo: components["schemas"]["UserResponse"];
@@ -3068,6 +3205,7 @@ export interface components {
             tableName: string;
         };
         LoginConfigResponse: {
+            designerEnabled: boolean;
             dictionary: {
                 [key: string]: components["schemas"]["DictionaryData"][];
             };
@@ -3098,11 +3236,14 @@ export interface components {
         LoginResponse: {
             accessToken: string;
             avatar: string;
+            challengeId: string;
             expires: string;
             nickname: string;
+            passwordChangeRequired: boolean;
             permissions: string[];
             refreshToken: string;
             roles: string[];
+            totpRequired: boolean;
             username: string;
         };
         MenuCreateRequest: {
@@ -3433,6 +3574,15 @@ export interface components {
             label: string;
             value: Record<string, never>;
         };
+        PageResponseTaskResponse: {
+            /** Format: int32 */
+            currentPage: number;
+            list: components["schemas"]["TaskResponse"][];
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int64 */
+            total: number;
+        };
         PermissionMenuNode: {
             button: boolean;
             children: components["schemas"]["PermissionMenuNode"][];
@@ -3656,15 +3806,6 @@ export interface components {
             /** Format: int64 */
             uid: number;
         };
-        TaskPageResponseTaskResponse: {
-            /** Format: int32 */
-            currentPage: number;
-            list: components["schemas"]["TaskResponse"][];
-            /** Format: int32 */
-            pageSize: number;
-            /** Format: int64 */
-            total: number;
-        };
         TaskResponse: {
             /** Format: int64 */
             createTime: number;
@@ -3689,6 +3830,39 @@ export interface components {
             uid?: number;
             /** Format: int64 */
             version: number;
+        };
+        TotpConfirmRequest: {
+            code: string;
+            enrollmentId: string;
+        };
+        TotpReauthenticationRequest: {
+            code?: string;
+            password: string;
+            recoveryCode?: string;
+        };
+        TotpRecoveryCodesResponse: {
+            recoveryCodes: string[];
+        };
+        TotpSetupRequest: {
+            password: string;
+        };
+        TotpSetupResponse: {
+            enrollmentId: string;
+            /** Format: int32 */
+            expiresIn: number;
+            otpauthUri: string;
+            secret: string;
+        };
+        TotpStatusResponse: {
+            available: boolean;
+            enabled: boolean;
+            /** Format: int32 */
+            recoveryCodeCount: number;
+        };
+        TotpVerifyRequest: {
+            challengeId: string;
+            code?: string;
+            recoveryCode?: string;
         };
         TransitionDTO: {
             enterTransition: string;
@@ -3890,6 +4064,7 @@ export interface components {
             avatar: string;
             expires: string;
             nickname: string;
+            passwordChangeRequired: boolean;
             refreshToken: string;
             tokenName: string;
             /** Format: int64 */
@@ -3952,6 +4127,7 @@ export interface components {
         WebUserProfileResponse: {
             avatar: string;
             nickname: string;
+            passwordChangeRequired: boolean;
             /** Format: int64 */
             userId: number;
             username: string;
@@ -4160,6 +4336,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshTokenResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    verifyTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
                 };
             };
             "4XX": components["responses"]["Error"];
@@ -5281,6 +5482,31 @@ export interface operations {
             "4XX": components["responses"]["Error"];
         };
     };
+    listDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaTableListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPageResponseMetaTableResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
     importTable: {
         parameters: {
             query?: never;
@@ -5580,6 +5806,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    definition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaTableResponse"];
                 };
             };
             "4XX": components["responses"]["Error"];
@@ -6736,7 +6985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskPageResponseTaskResponse"];
+                    "application/json": components["schemas"]["PageResponseTaskResponse"];
                 };
             };
             "4XX": components["responses"]["Error"];
@@ -7106,6 +7355,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpStatusResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpRecoveryCodesResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpReauthenticationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    rotateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpReauthenticationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpRecoveryCodesResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetupResponse"];
                 };
             };
             "4XX": components["responses"]["Error"];
