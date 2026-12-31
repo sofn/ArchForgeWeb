@@ -7,6 +7,7 @@ import type {
   WebResetPasswordRequest,
   WebSendVerificationCodeRequest,
   WebUserProfileResponse,
+  WebUserProfileUpdateRequest,
 } from "./types";
 
 /**
@@ -57,6 +58,10 @@ export async function logout(): Promise<boolean> {
 /** Typed-client passthrough (goes through the proxy with cookie auth). */
 export async function getProfile(): Promise<WebUserProfileResponse> {
   return unwrap<WebUserProfileResponse>(api.GET("/web/user/profile"));
+}
+
+export async function updateProfile(data: WebUserProfileUpdateRequest): Promise<boolean> {
+  return unwrap<boolean>(api.PUT("/web/user/profile", { body: data }));
 }
 
 export async function changePassword(data: WebChangePasswordRequest): Promise<boolean> {

@@ -8,6 +8,7 @@ export type ApiResponse<T> = {
 
 export type WebLoginResponse = components["schemas"]["WebLoginResponse"];
 export type WebUserProfileResponse = components["schemas"]["WebUserProfileResponse"];
+export type WebUserProfileUpdateRequest = components["schemas"]["WebUserProfileUpdateRequest"];
 export type WebChangePasswordRequest = components["schemas"]["WebChangePasswordRequest"];
 export type WebSendVerificationCodeRequest =
   components["schemas"]["WebSendVerificationCodeRequest"];
