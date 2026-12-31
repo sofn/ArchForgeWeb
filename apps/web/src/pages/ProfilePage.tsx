@@ -52,6 +52,8 @@ export default function ProfilePage() {
       toast.success(t("profile.saved"));
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t("errors.upload_failed"));
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
 

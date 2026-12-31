@@ -11,6 +11,15 @@ const profile = {
 async function stubProfile(page: Page, failSave = false) {
   let saved = { ...profile };
   const writes: unknown[] = [];
+  await page.route("**/saved-avatar.png", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aE2kAAAAASUVORK5CYII=",
+        "base64"
+      ),
+    })
+  );
   await page.context().addCookies([
     { name: "token", value: "fixture", domain: "127.0.0.1", path: "/", httpOnly: true },
     { name: "hasSession", value: "1", domain: "127.0.0.1", path: "/" },
@@ -38,7 +47,13 @@ async function stubProfile(page: Page, failSave = false) {
     }
     await route.fulfill({ json: { code: 0, message: "ok", data: [] } });
   });
-  return { writes, current: () => saved };
+  return {
+    writes,
+    current: () => saved,
+    failSaves: (value: boolean) => {
+      failSave = value;
+    },
+  };
 }
 
 test("nickname is persisted before success and survives reload", async ({ page }) => {
@@ -79,6 +94,31 @@ test("uploaded avatar is saved to the profile before it is displayed", async ({ 
   await expect(page.getByText("Profile saved", { exact: true })).toBeVisible();
   expect(state.writes).toEqual([{ nickname: "Original name", avatar: "/saved-avatar.png" }]);
   expect(state.current().avatar).toBe("/saved-avatar.png");
+  await expect(
+    page.getByRole("main").getByRole("img", { name: "Original name", exact: true })
+  ).toHaveAttribute("src", "/saved-avatar.png");
   await page.reload();
-  expect(state.current().avatar).toBe("/saved-avatar.png");
+  await expect(
+    page.getByRole("main").getByRole("img", { name: "Original name", exact: true })
+  ).toHaveAttribute("src", "/saved-avatar.png");
+});
+
+test("a failed avatar save can retry the same file without changing the old profile", async ({
+  page,
+}) => {
+  const state = await stubProfile(page, true);
+  const file = { name: "avatar.png", mimeType: "image/png", buffer: Buffer.from("fixture image") };
+  await page.goto("/en/profile");
+  await expect(page.getByLabel("Nickname")).toHaveValue("Original name");
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByText("Profile save failed", { exact: true })).toBeVisible();
+  expect(state.current().avatar).toBe("");
+  await expect(page.locator('input[type="file"]')).toHaveValue("");
+  state.failSaves(false);
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByText("Profile saved", { exact: true })).toBeVisible();
+  expect(state.writes).toHaveLength(2);
+  await expect(
+    page.getByRole("main").getByRole("img", { name: "Original name", exact: true })
+  ).toHaveAttribute("src", "/saved-avatar.png");
 });
