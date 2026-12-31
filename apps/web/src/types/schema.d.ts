@@ -3308,6 +3308,7 @@ export interface components {
             dataType: "STRING" | "TEXT" | "INTEGER" | "DECIMAL" | "BOOLEAN" | "DATE" | "DATETIME" | "ENUM" | "JSON" | "FILE" | "IMAGE" | "MULTI_IMAGE" | "UUID" | "TIMESTAMPTZ" | "ARRAY" | "GEO" | "REFERENCE";
             defaultValue: string;
             deleted: boolean;
+            departmentColumn: boolean;
             dictCode: string;
             displayExpression: string;
             /** Format: int64 */
@@ -3352,6 +3353,7 @@ export interface components {
             columnName: string;
             dataType: string;
             defaultValue?: string;
+            departmentColumn?: boolean;
             dictCode?: string;
             displayExpression?: string;
             /** Format: int64 */
