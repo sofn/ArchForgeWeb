@@ -149,10 +149,14 @@
     "notificationsDesc": "Review system notices and personal audit logs.",
     "logout": "Logout",
     "uploadAvatar": "Upload avatar",
-    "avatarDemo": "Upload works. Saving avatar needs a profile update API that does not exist yet.",
     "error_file_invalid": "Only JPEG, PNG, WebP, GIF, BMP images up to 10MB are supported.",
     "memberBadge": "Member",
-    "userId": "User ID"
+    "userId": "User ID",
+    "nickname": "Nickname",
+    "save": "Save profile",
+    "saving": "Saving...",
+    "saved": "Profile saved",
+    "saveFailed": "Could not save profile"
   },
   "changePassword": {
     "title": "Change Password",

@@ -871,7 +871,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 获取元表格列表 */
+        /** 获取已启用的元表格列表 */
         post: operations["list_1"];
         delete?: never;
         options?: never;
@@ -954,7 +954,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 获取元表格详情 */
+        /** 获取已启用元表格的只读定义 */
         get: operations["detail"];
         /** 更新元表格（结构变更，columns 必填；仅改元信息用 PATCH） */
         put: operations["update_2"];
@@ -1940,6 +1940,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/user/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 修改当前登录用户的密码 */
+        post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/user/create": {
         parameters: {
             query?: never;
@@ -2376,7 +2393,8 @@ export interface paths {
         };
         /** Profile */
         get: operations["profile"];
-        put?: never;
+        /** Update profile */
+        put: operations["updateProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3685,6 +3703,14 @@ export interface components {
             originalName: string;
             url: string;
         };
+        UserChangePasswordRequest: {
+            /** @description RSA-OAEP encrypted confirmation of the new password */
+            confirmPassword: string;
+            /** @description RSA-OAEP encrypted new password; 8-64 characters, upper/lower case and digit */
+            newPassword: string;
+            /** @description RSA-OAEP encrypted current password */
+            oldPassword: string;
+        };
         UserCreateRequest: {
             /** Format: email */
             email?: string;
@@ -3929,6 +3955,10 @@ export interface components {
             /** Format: int64 */
             userId: number;
             username: string;
+        };
+        WebUserProfileUpdateRequest: {
+            avatar: string;
+            nickname: string;
         };
     };
     responses: {
@@ -6912,6 +6942,31 @@ export interface operations {
             "4XX": components["responses"]["Error"];
         };
     };
+    changeOwnPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
     createUser: {
         parameters: {
             query?: never;
@@ -7576,6 +7631,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WebUserProfileResponse"];
+                };
+            };
+            "4XX": components["responses"]["Error"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebUserProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
                 };
             };
             "4XX": components["responses"]["Error"];

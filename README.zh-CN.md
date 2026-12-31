@@ -9,6 +9,8 @@ ArchForge 的现代化 C 端 Web 客户端。基于 **React Router + shadcn/ui +
 
 文档站：[https://archforge.lesofn.com](https://archforge.lesofn.com)
 
+体验 [C 端演示站](https://demo.lesofn.com) 和 [管理台演示站](https://admin-demo.lesofn.com)。公开账号：`demo`、`demo.lead`、`demo.dev`、`demo.market`，密码均为 `demo123`。数据每天重置，共享账号的账号安全设置和上传受到限制。通过 [GitHub issue](https://github.com/sofn/ArchForge/issues/new/choose) 反馈问题。
+
 ## 技术栈
 
 - **路由**：React Router v7（`react-router`），支持 `/en`、`/zh` 多语言路由与懒加载分包

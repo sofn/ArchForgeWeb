@@ -18,6 +18,7 @@ import {
   resetPassword,
   sendVerificationCode,
   updateArticle,
+  updateProfile,
   uploadImage,
   type WebArticleCreateRequest,
   type WebArticleUpdateRequest,
@@ -25,6 +26,7 @@ import {
   type WebRegisterRequest,
   type WebResetPasswordRequest,
   type WebSendVerificationCodeRequest,
+  type WebUserProfileUpdateRequest,
 } from "@/lib/api";
 import { queryKeys } from "./keys";
 
@@ -34,6 +36,16 @@ export function useProfile(enabled = true) {
     queryFn: getProfile,
     enabled,
     staleTime: 60_000,
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: WebUserProfileUpdateRequest) => updateProfile(data),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    },
   });
 }
 

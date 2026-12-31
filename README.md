@@ -1,5 +1,7 @@
 # ArchForgeWeb
 
+Try the [web demo](https://demo.lesofn.com) and [admin demo](https://admin-demo.lesofn.com). Public accounts: `demo`, `demo.lead`, `demo.dev`, and `demo.market`; password: `demo123`. Demo data resets daily and shared-account security settings and uploads are restricted. [Report feedback](https://github.com/sofn/ArchForge/issues/new/choose).
+
 English | [中文](README.zh-CN.md)
 
 [![CI](https://github.com/sofn/ArchForgeWeb/actions/workflows/ci.yml/badge.svg)](https://github.com/sofn/ArchForgeWeb/actions/workflows/ci.yml)

@@ -149,10 +149,14 @@
     "notificationsDesc": "查看系统公告与个人操作审计记录。",
     "logout": "退出登录",
     "uploadAvatar": "上传头像",
-    "avatarDemo": "上传链路可用。保存头像需要后端资料更新接口，目前尚未提供。",
     "error_file_invalid": "仅支持 10MB 以内的 JPEG、PNG、WebP、GIF、BMP 图片。",
     "memberBadge": "社区成员",
-    "userId": "用户 ID"
+    "userId": "用户 ID",
+    "nickname": "昵称",
+    "save": "保存资料",
+    "saving": "保存中...",
+    "saved": "资料已保存",
+    "saveFailed": "资料保存失败"
   },
   "changePassword": {
     "title": "修改密码",

@@ -6,8 +6,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
-import { useLogoutMutation, useUploadImage } from "@/lib/query/hooks";
+import { useLogoutMutation, useUpdateProfile, useUploadImage } from "@/lib/query/hooks";
 import { useAuthStore } from "@/stores/authStore";
 
 const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
@@ -27,9 +29,11 @@ export default function ProfilePage() {
 
   const logoutMutation = useLogoutMutation();
   const uploadMutation = useUploadImage();
+  const updateMutation = useUpdateProfile();
 
   const fileRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState(user?.avatar || "");
+  const [formError, setFormError] = useState("");
+  const saving = updateMutation.isPending || uploadMutation.isPending;
 
   const displayName = user?.nickname || user?.username || t("profile.title");
   const initial = displayName.charAt(0).toUpperCase();
@@ -41,10 +45,25 @@ export default function ProfilePage() {
     }
     try {
       const res = await uploadMutation.mutateAsync(file);
-      setPreview(res.url);
-      toast.info(t("profile.avatarDemo"));
+      await updateMutation.mutateAsync({
+        nickname: user?.nickname || user?.username || "",
+        avatar: res.url,
+      });
+      toast.success(t("profile.saved"));
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t("errors.upload_failed"));
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const handleSave = async (nickname: string) => {
+    setFormError("");
+    try {
+      await updateMutation.mutateAsync({ nickname: nickname.trim(), avatar: user?.avatar || "" });
+      toast.success(t("profile.saved"));
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : t("profile.saveFailed"));
     }
   };
 
@@ -96,14 +115,13 @@ export default function ProfilePage() {
           <div className="flex items-end gap-4">
             <div className="relative">
               <Avatar className="border-card h-20 w-20 border-4 shadow-md">
-                {(preview || user?.avatar) && (
-                  <AvatarImage src={preview || user?.avatar} alt={displayName} />
-                )}
+                {user?.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
                 <AvatarFallback className="text-2xl">{initial}</AvatarFallback>
               </Avatar>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
+                disabled={saving || !user}
                 aria-label={t("profile.uploadAvatar")}
                 className="border-border bg-card text-foreground hover:bg-primary hover:text-primary-foreground absolute right-0 bottom-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border shadow-sm transition-colors"
               >
@@ -143,6 +161,40 @@ export default function ProfilePage() {
             <LogOut className="h-4 w-4" />
             {t("profile.logout")}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-6">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const nickname = String(new FormData(event.currentTarget).get("nickname") || "");
+              void handleSave(nickname);
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="profile-nickname">{t("profile.nickname")}</Label>
+              <Input
+                id="profile-nickname"
+                name="nickname"
+                required
+                maxLength={32}
+                key={`${user?.userId}:${user?.nickname}`}
+                defaultValue={user?.nickname || user?.username || ""}
+                disabled={saving || !user}
+              />
+            </div>
+            {formError && (
+              <p role="alert" className="text-destructive text-sm">
+                {formError}
+              </p>
+            )}
+            <Button type="submit" disabled={saving || !user}>
+              {saving ? t("profile.saving") : t("profile.save")}
+            </Button>
+          </form>
         </CardContent>
       </Card>
 
