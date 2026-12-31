@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { authLandingPath, restrictedLandingGuard } from "@/lib/password-lifecycle";
 import { useLoginMutation } from "@/lib/query/hooks";
 import { safeInternalPath } from "@/lib/routes";
 import { loginSchema, type LoginValues } from "@/lib/validation/auth";
@@ -19,6 +20,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
+  const authenticated = useAuthStore((s) => s.authenticated);
+  const passwordChangeRequired = useAuthStore((s) => s.user?.passwordChangeRequired === true);
   const loginMutation = useLoginMutation();
 
   const [showPassword, setShowPassword] = useState(false);
@@ -39,11 +42,17 @@ export default function LoginPage() {
       const user = await loginMutation.mutateAsync(values);
       setSession(user);
       const target = safeInternalPath(searchParams.get("from"));
-      void navigate(target ?? localePath("/"), { replace: true });
+      void navigate(
+        authLandingPath(user.passwordChangeRequired, target ?? localePath("/"), localePath),
+        { replace: true }
+      );
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }
   });
+
+  const restrictedGuard = restrictedLandingGuard(authenticated, passwordChangeRequired, localePath);
+  if (restrictedGuard) return restrictedGuard;
 
   return (
     <Card className="border-border/80 shadow-sm">

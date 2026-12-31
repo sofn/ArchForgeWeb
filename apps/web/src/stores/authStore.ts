@@ -7,6 +7,7 @@ export interface AuthUser {
   username: string;
   nickname?: string;
   avatar?: string;
+  passwordChangeRequired?: boolean;
 }
 
 interface AuthState {
@@ -36,9 +37,13 @@ export const useAuthStore = create<AuthState>((set) => ({
         username: res.username,
         nickname: res.nickname,
         avatar: res.avatar,
+        passwordChangeRequired: res.passwordChangeRequired === true,
       },
     }),
   setUser: (user) => set({ user }),
   clearSession: () => set({ authenticated: false, user: null }),
-  syncFromCookie: () => set({ authenticated: hasSessionCookie() }),
+  syncFromCookie: () => {
+    const authenticated = hasSessionCookie();
+    set(authenticated ? { authenticated } : { authenticated, user: null });
+  },
 }));

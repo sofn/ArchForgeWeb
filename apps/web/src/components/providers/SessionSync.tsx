@@ -4,7 +4,7 @@ import { setAuthExpiredHandler } from "@/lib/http/client";
 import { ApiError } from "@/lib/http/errors";
 import { useI18n } from "@/lib/i18n";
 import { useProfile } from "@/lib/query/hooks";
-import { isPublicPath } from "@/lib/routes";
+import { isPublicPath, stripLocale } from "@/lib/routes";
 import { useAuthStore } from "@/stores/authStore";
 import { applyThemeToDocument, usePreferencesStore } from "@/stores/preferencesStore";
 
@@ -20,6 +20,7 @@ export function SessionSync() {
   const navigate = useNavigate();
 
   const authenticated = useAuthStore((s) => s.authenticated);
+  const passwordChangeRequired = useAuthStore((s) => s.user?.passwordChangeRequired === true);
   const setUser = useAuthStore((s) => s.setUser);
   const clearSession = useAuthStore((s) => s.clearSession);
   const theme = usePreferencesStore((s) => s.theme);
@@ -40,15 +41,31 @@ export function SessionSync() {
   }, [theme]);
 
   useEffect(() => {
-    if (profileQuery.data) {
+    if (authenticated && profileQuery.data) {
       setUser({
         userId: profileQuery.data.userId,
         username: profileQuery.data.username,
         nickname: profileQuery.data.nickname,
         avatar: profileQuery.data.avatar,
+        passwordChangeRequired: profileQuery.data.passwordChangeRequired === true,
       });
     }
-  }, [profileQuery.data, setUser]);
+  }, [authenticated, profileQuery.data, setUser]);
+
+  useEffect(() => {
+    // ProtectedRoute and the login/register pages own redirects for their own routes;
+    // handle only public content paths here so a single navigation runs per location.
+    const barePath = stripLocale(location.pathname.replace(/\/$/, ""));
+    if (
+      authenticated &&
+      passwordChangeRequired &&
+      isPublicPath(location.pathname) &&
+      barePath !== "/login" &&
+      barePath !== "/register"
+    ) {
+      void navigate(localePath("/change-password"), { replace: true });
+    }
+  }, [authenticated, passwordChangeRequired, location.pathname, localePath, navigate]);
 
   // Only treat an explicit 401 (after proxy single-flight refresh failed) as an expired session.
   const isUnauthorized =

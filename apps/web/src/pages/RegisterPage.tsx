@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { authLandingPath, restrictedLandingGuard } from "@/lib/password-lifecycle";
 import { useRegisterMutation, useSendVerificationCodeMutation } from "@/lib/query/hooks";
 import { registerSchema, sendCodeSchema, type RegisterValues } from "@/lib/validation/auth";
 import { useAuthStore } from "@/stores/authStore";
@@ -17,6 +18,8 @@ export default function RegisterPage() {
   const { t, localePath } = useI18n("register");
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
+  const authenticated = useAuthStore((s) => s.authenticated);
+  const passwordChangeRequired = useAuthStore((s) => s.user?.passwordChangeRequired === true);
 
   const registerMutation = useRegisterMutation();
   const sendCodeMutation = useSendVerificationCodeMutation();
@@ -68,11 +71,16 @@ export default function RegisterPage() {
       });
       setSession(user);
       toast.success(t("success"));
-      void navigate(localePath("/"), { replace: true });
+      void navigate(authLandingPath(user.passwordChangeRequired, localePath("/"), localePath), {
+        replace: true,
+      });
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }
   });
+
+  const restrictedGuard = restrictedLandingGuard(authenticated, passwordChangeRequired, localePath);
+  if (restrictedGuard) return restrictedGuard;
 
   return (
     <Card className="border-border/80 shadow-sm">

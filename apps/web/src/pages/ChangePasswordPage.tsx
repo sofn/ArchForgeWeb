@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
-import { useChangePasswordMutation } from "@/lib/query/hooks";
+import { useChangePasswordMutation, useLogoutMutation } from "@/lib/query/hooks";
 import { changePasswordSchema, type ChangePasswordValues } from "@/lib/validation/auth";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -28,6 +29,20 @@ export default function ChangePasswordPage() {
   const navigate = useNavigate();
   const clearSession = useAuthStore((s) => s.clearSession);
   const mutation = useChangePasswordMutation();
+  const logoutMutation = useLogoutMutation();
+  const queryClient = useQueryClient();
+  const required = useAuthStore((s) => s.user?.passwordChangeRequired === true);
+  async function signOut() {
+    try {
+      await logoutMutation.mutateAsync();
+    } catch {
+      // Local auth state is cleared even when backend logout is unreachable.
+    } finally {
+      clearSession();
+      queryClient.clear();
+      void navigate(localePath("/login"), { replace: true, flushSync: true });
+    }
+  }
 
   const [showPwd, setShowPwd] = useState(false);
   const [formError, setFormError] = useState("");
@@ -55,14 +70,16 @@ export default function ChangePasswordPage() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError("");
     try {
-      await mutation.mutateAsync({
+      const changed = await mutation.mutateAsync({
         oldPassword: values.oldPassword,
         newPassword: values.newPassword,
         confirmPassword: values.confirmPassword,
       });
-      toast.success(t("success"));
+      if (changed !== true) throw new Error(t("error_failed"));
       clearSession();
-      void navigate(localePath("/login"), { replace: true });
+      queryClient.clear();
+      toast.success(t("success"));
+      void navigate(localePath("/login"), { replace: true, flushSync: true });
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : t("error_failed"));
     }
@@ -79,6 +96,7 @@ export default function ChangePasswordPage() {
           <CardDescription>{t("subtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
+          {required && <Alert className="mb-4">{t("required")}</Alert>}
           {formError && (
             <Alert variant="destructive" className="mb-4">
               {formError}
@@ -130,7 +148,13 @@ export default function ChangePasswordPage() {
                   </p>
                 </div>
               )}
-              {errors.newPassword && <p className="text-destructive text-xs">{t("error_weak")}</p>}
+              {errors.newPassword && (
+                <p className="text-destructive text-xs">
+                  {errors.newPassword.message === "password_too_long"
+                    ? t("error_too_long")
+                    : t("error_weak")}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -150,9 +174,10 @@ export default function ChangePasswordPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => void navigate(localePath("/profile"))}
+                disabled={isSubmitting || logoutMutation.isPending}
+                onClick={() => (required ? void signOut() : void navigate(localePath("/profile")))}
               >
-                {t("cancel")}
+                {required ? t("logout") : t("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting || mutation.isPending}>
                 {isSubmitting || mutation.isPending ? t("saving") : t("save")}

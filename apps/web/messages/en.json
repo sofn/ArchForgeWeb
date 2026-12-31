@@ -176,7 +176,10 @@
     "cancel": "Cancel",
     "save": "Save Changes",
     "saving": "Saving...",
-    "error_failed": "Change failed"
+    "error_failed": "Change failed",
+    "required": "Change your password before continuing after first login, reset, or expiry.",
+    "logout": "Sign out",
+    "error_too_long": "Password must be at most 72 bytes long"
   },
   "notifications": {
     "title": "Notifications & Activity",

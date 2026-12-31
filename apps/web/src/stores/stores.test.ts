@@ -19,6 +19,43 @@ describe("Zustand stores & i18n", () => {
     expect(useAuthStore.getState().user).toBeNull();
   });
 
+  it("tracks passwordChangeRequired from login, profile reload and logout without secrets", () => {
+    useAuthStore.getState().setSession({
+      userId: 3,
+      username: "restricted",
+      nickname: "",
+      avatar: "",
+      passwordChangeRequired: true,
+    });
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(true);
+    expect(Object.keys(useAuthStore.getState().user ?? {})).toEqual([
+      "userId",
+      "username",
+      "nickname",
+      "avatar",
+      "passwordChangeRequired",
+    ]);
+
+    useAuthStore.getState().setUser({
+      userId: 3,
+      username: "restricted",
+      nickname: "Updated",
+      passwordChangeRequired: false,
+    });
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(false);
+
+    useAuthStore.getState().setSession({
+      userId: 3,
+      username: "restricted",
+      nickname: "",
+      avatar: "",
+    });
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(false);
+
+    useAuthStore.getState().clearSession();
+    expect(useAuthStore.getState().user).toBeNull();
+  });
+
   it("updates UI preferences in Zustand store", () => {
     usePreferencesStore.getState().setArticlesViewMode("table");
     usePreferencesStore.getState().setEditorLayout("preview");

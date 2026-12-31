@@ -740,3 +740,215 @@ describe("article head lookup and sitemap caching", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("BFF password lifecycle", () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    resetRateLimitBucketsForTest();
+    delete process.env.TRUSTED_PROXY_HOPS;
+    delete process.env.SITE_URL;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  function envelopeResponse(data: Record<string, unknown>, status = 200): Response {
+    return new Response(JSON.stringify(status === 200 ? { code: 0, data } : data), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  function stubUpstreamJson(payload: Record<string, unknown>, status = 200): void {
+    globalThis.fetch = vi.fn(async () => envelopeResponse(payload, status)) as typeof fetch;
+  }
+
+  async function postAuth(path: string, body: unknown, remoteAddress: string) {
+    const ctx = createMockReqRes({
+      method: "POST",
+      url: path,
+      headers: { "content-type": "application/json" },
+      remoteAddress,
+      body: JSON.stringify(body),
+    });
+    await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+    return ctx;
+  }
+
+  it("persists passwordChangeRequired in login JSON without exposing tokens", async () => {
+    stubUpstreamJson({
+      accessToken: "restricted-access",
+      tokenName: "Authorization",
+      refreshToken: "restricted-refresh",
+      userId: 11,
+      username: "erin",
+      nickname: "Erin",
+      avatar: "",
+      passwordChangeRequired: true,
+    });
+    const ctx = await postAuth(
+      "/api/auth/login",
+      { username: "erin", password: "OldPassw0rd" },
+      "203.0.113.91"
+    );
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toEqual({
+      code: 0,
+      message: "ok",
+      data: {
+        userId: 11,
+        username: "erin",
+        nickname: "Erin",
+        avatar: "",
+        passwordChangeRequired: true,
+      },
+    });
+    expect(ctx.getText()).not.toContain("restricted-access");
+    const cookies = ctx.getHeader("set-cookie");
+    expect(Array.isArray(cookies) ? cookies.join(";") : String(cookies)).toContain("hasSession=1");
+  });
+
+  it("returns passwordChangeRequired=false in register response when omitted by backend", async () => {
+    stubUpstreamJson({
+      accessToken: "reg-access",
+      refreshToken: "reg-refresh",
+      userId: 12,
+      username: "frank",
+      nickname: "F",
+      avatar: "",
+    });
+    const ctx = await postAuth(
+      "/api/auth/register",
+      { email: "f@example.com", password: "Password1", code: "123456" },
+      "203.0.113.92"
+    );
+    expect(ctx.getStatus()).toBe(200);
+    expect(ctx.getJson()).toMatchObject({
+      code: 0,
+      data: { userId: 12, passwordChangeRequired: false },
+    });
+  });
+
+  it("uses realm-specific fallback messages when upstream auth responses omit a message", async () => {
+    stubUpstreamJson({ code: 999 }, 400);
+    const registerFailed = await postAuth(
+      "/api/auth/register",
+      { email: "x@example.com", password: "Password1", code: "1234" },
+      "203.0.113.93"
+    );
+    expect(registerFailed.getStatus()).toBe(400);
+    expect(registerFailed.getJson()).toMatchObject({ code: 999, message: "Registration failed" });
+
+    stubUpstreamJson({}, 200);
+    const loginFailed = await postAuth(
+      "/api/auth/login",
+      { username: "x", password: "Password1" },
+      "203.0.113.94"
+    );
+    expect(loginFailed.getStatus()).toBe(401);
+    expect(loginFailed.getJson()).toMatchObject({ message: "Login failed" });
+  });
+
+  it("clears all auth cookies on confirmed change-password success and not on failure", async () => {
+    let changeSucceeds = true;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/web/user/change-password")) {
+        return new Response(
+          JSON.stringify(
+            changeSucceeds
+              ? { code: 0, message: "ok", data: true }
+              : { code: 10, message: "New password must differ" }
+          ),
+          {
+            status: changeSucceeds ? 200 : 400,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      }
+      return new Response(JSON.stringify({ code: 0, data: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const sendChange = async () => {
+      const ctx = createMockReqRes({
+        method: "POST",
+        url: "/api/proxy/web/user/change-password",
+        headers: {
+          "content-type": "application/json",
+          cookie: "token=tok; refreshToken=ref; tokenName=Authorization",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          oldPassword: "OldPassw0rd",
+          newPassword: "NewPassw0rd",
+          confirmPassword: "NewPassw0rd",
+        }),
+      });
+      await handleBffRequest(ctx.req, ctx.res, { isProd: false });
+      return ctx;
+    };
+
+    const ok = await sendChange();
+    expect(ok.getStatus()).toBe(200);
+    const rawCookies = ok.getHeader("set-cookie");
+    const cookieHeaders = Array.isArray(rawCookies) ? rawCookies : [String(rawCookies)];
+    expect(cookieHeaders).toHaveLength(4);
+    const joined = cookieHeaders.join("\n");
+    for (const name of ["token=", "tokenName=", "refreshToken=", "hasSession="]) {
+      expect(joined).toContain(`${name};`);
+    }
+    for (const cookie of cookieHeaders) {
+      expect(cookie).toContain("Max-Age=0");
+      if (!cookie.startsWith("hasSession=")) {
+        expect(cookie).toContain("HttpOnly");
+      }
+    }
+
+    changeSucceeds = false;
+    const failed = await sendChange();
+    expect(failed.getStatus()).toBe(400);
+    expect(failed.getHeader("set-cookie")).toBeUndefined();
+  });
+
+  it("does not re-mint cookies when revoked tokens fail refresh after password change", async () => {
+    const seenUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      seenUrls.push(url);
+      if (url.endsWith("/web/refresh-token")) {
+        return new Response(JSON.stringify({ code: 401, message: "refresh token invalid" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ code: 401, message: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const proxy = createMockReqRes({
+      url: "/api/proxy/web/user/profile",
+      headers: { cookie: "token=revoked-access; refreshToken=revoked-refresh" },
+    });
+    await handleBffRequest(proxy.req, proxy.res, { isProd: false });
+    expect(proxy.getStatus()).toBe(401);
+    expect(proxy.getHeader("set-cookie")).toBeUndefined();
+    expect(seenUrls.some((url) => url.endsWith("/web/refresh-token"))).toBe(true);
+
+    const refreshRoute = createMockReqRes({
+      url: "/api/auth/refresh",
+      headers: { cookie: "refreshToken=revoked-refresh" },
+    });
+    await handleBffRequest(refreshRoute.req, refreshRoute.res, { isProd: false });
+    expect(refreshRoute.getStatus()).toBe(307);
+    expect(String(refreshRoute.getHeader("location"))).toContain("/en/login");
+    expect(String(refreshRoute.getHeader("set-cookie"))).toContain("Max-Age=0");
+  });
+});

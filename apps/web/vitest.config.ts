@@ -7,11 +7,11 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {
       provider: "v8",
       include: ["src/server/**", "src/lib/**", "src/stores/**"],
-      exclude: ["src/**/*.test.ts", "src/types/**"],
+      exclude: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/types/**"],
       reporter: ["text"],
       thresholds: {
         lines: 72,
